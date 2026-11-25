@@ -6,7 +6,9 @@
   "imports": {
     "#components/*": "./src/components/*.ts",
     "#lib/*": "./src/lib/*.ts",
+    "#modules/feature/*": "./src/modules/feature/*.ts",
     "#modules/home/*": "./src/modules/home/*.ts",
+    "#modules/service/*": "./src/modules/service/*.ts",
     "#utils/*": "./src/utils/*.ts"
   },
   "engines": {

@@ -5,11 +5,14 @@ import { $ } from 'bun';
 import { Box } from '#components/box';
 import { Header } from '#components/header';
 import { KeyValue } from '#components/key-value';
+import { Menu } from '#components/menu';
 import { StatusBar } from '#components/status-bar';
 import { Ansi } from '#lib/ansi';
 import { App } from '#lib/app';
 import { Screen } from '#lib/screen';
 import { Theme } from '#lib/theme';
+import { FeatureScreen } from '#modules/feature/screen';
+import { ServiceScreen } from '#modules/service/screen';
 import { formatBytes } from '#utils/formatter';
 
 export class HomeScreen extends Screen {
@@ -27,7 +30,7 @@ export class HomeScreen extends Screen {
 
     this.osName = osRelease.match(/^PRETTY_NAME="?(.*?)"?$/m)?.[1] ?? 'Unknown';
     this.memory = `${formatBytes(usedMem)} / ${formatBytes(totalMem)} (${pctMem.toFixed(0)}%)`;
-    this.uptime = await $`uptime -p | sed 's/up //'`.text();
+    this.uptime = (await $`uptime -p | sed 's/up //'`.text()).trim();
   }
 
   public view() {
@@ -70,17 +73,39 @@ export class HomeScreen extends Screen {
 
       ...new Box().add(new StatusBar().add('XRAY', true).add('WS', true).add('MUX', true).add('API', true)).render(),
 
+      ...new Box()
+        .add(
+          new Menu()
+            .columns(2)
+            .colWidth(22)
+            .items(
+              Ansi.paint(Theme.textMenu, '1.)') + ' ' + Ansi.paint(Theme.textAccent, '⋈') + ' ' + 'SSH',
+              Ansi.paint(Theme.textMenu, '2.)') + ' ' + Ansi.paint(Theme.textAccent, '⋈') + ' ' + 'VMESS',
+              Ansi.paint(Theme.textMenu, '3.)') + ' ' + Ansi.paint(Theme.textAccent, '⋈') + ' ' + 'VLESS',
+              Ansi.paint(Theme.textMenu, '4.)') + ' ' + Ansi.paint(Theme.textAccent, '⋈') + ' ' + 'TROJAN',
+              Ansi.paint(Theme.textMenu, '5.)') + ' ' + Ansi.paint(Theme.textAccent, '⋈') + ' ' + 'SLOWDNS',
+              Ansi.paint(Theme.textMenu, '6.)') + ' ' + Ansi.paint(Theme.textAccent, '⋈') + ' ' + 'FEATURES',
+              Ansi.paint(Theme.textMenu, '7.)') + ' ' + Ansi.paint(Theme.textAccent, '⋈') + ' ' + 'SERVICES',
+              Ansi.paint(Theme.textMenu, '8.)') + ' ' + Ansi.paint(Theme.textAccent, '⋈') + ' ' + 'REBOOT',
+              Ansi.paint(Theme.textMenu, 'x.)') + ' ' + Ansi.paint(Theme.textAccent, '⋈') + ' ' + 'EXIT',
+            ),
+        )
+        .render(),
+
       Ansi.reset,
       Ansi.paint(Theme.textForeground, '  Pilih Opsi [1-7 atau x] : ') + Ansi.paint(Theme.textWarning, this.selected),
     ];
   }
 
-  public onKey(key: string, app: App) {
+  public async onKey(key: string, app: App) {
     if (key === '\r' || key === '\n') {
       const choice = this.selected;
       this.selected = '';
 
       if (choice === 'x') return app.quit();
+      if (choice === '6') return void app.goto(new FeatureScreen());
+      if (choice === '7') return void app.goto(new ServiceScreen());
+      if (choice === '8') await $`reboot`;
     } else if (key === '\x7f' || key === '\b') {
       this.selected = this.selected.slice(0, -1);
     } else if (/^[0-9a-z]+$/i.test(key)) {

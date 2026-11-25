@@ -3,14 +3,15 @@ import type { Screen } from './screen';
 
 export class App {
   private current!: Screen;
+  private queue: Promise<void | boolean> = Promise.resolve();
 
   public screen(s: Screen) {
     this.current = s;
     return this;
   }
-  public goto(s: Screen) {
+  public async goto(s: Screen) {
     this.current = s;
-    this.render();
+    await this.refresh();
   }
   public async refresh() {
     await this.current.load();
@@ -37,7 +38,9 @@ export class App {
     process.stdin.setEncoding('utf8');
     process.stdin.on('data', (k: string) => {
       if (k === '\x03') return this.quit();
-      this.current.onKey(k, this);
+      this.queue = this.queue
+        .then(() => this.current.onKey(k, this))
+        .catch((err) => process.stderr.write(`\n [onKey error] ${err?.message ?? err}\n`));
     });
     process.stdout.on('resize', () => this.render());
     process.on('exit', () => process.stdout.write(Ansi.show));
