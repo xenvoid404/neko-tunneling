@@ -12,6 +12,10 @@ export class App {
     this.current = s;
     this.render();
   }
+  public async refresh() {
+    await this.current.load();
+    this.render();
+  }
   public render() {
     process.stdout.write(Ansi.clear + this.current.view().join('\n'));
   }
@@ -38,6 +42,6 @@ export class App {
     process.stdout.on('resize', () => this.render());
     process.on('exit', () => process.stdout.write(Ansi.show));
 
-    this.render();
+    void this.refresh();
   }
 }

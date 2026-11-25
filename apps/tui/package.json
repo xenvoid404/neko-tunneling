@@ -6,7 +6,8 @@
   "imports": {
     "#components/*": "./src/components/*.ts",
     "#lib/*": "./src/lib/*.ts",
-    "#modules/home/*": "./src/modules/home/*.ts"
+    "#modules/home/*": "./src/modules/home/*.ts",
+    "#utils/*": "./src/utils/*.ts"
   },
   "engines": {
     "bun": ">=1.4.5"
