@@ -10,7 +10,8 @@
     "fmt:tui": "cd apps/tui && bun fmt",
     "fmt:all": "bun fmt && bun fmt:tui",
     "check:tui": "cd apps/tui && bun check",
-    "lint:tui": "cd apps/tui && bun lint"
+    "lint:tui": "cd apps/tui && bun lint",
+    "dev:tui": "cd apps/tui && bun run src/index.ts"
   },
   "devDependencies": {
     "@types/bun": "latest",
