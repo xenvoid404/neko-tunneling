@@ -1,0 +1,18 @@
+# Dependencies & Package Managers
+assets
+node_modules
+node_modules.bun
+
+# IDE & System Files
+.idea/
+.vscode/*
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+!.vscode/settings.json
+!.vscode/tasks.json
+!.vscode/launch.json
+!.vscode/extensions.json
+.DS_Store
+Thumbs.db
