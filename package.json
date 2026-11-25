@@ -7,10 +7,15 @@
   ],
   "type": "module",
   "scripts": {
+    "fmt:api": "cd apps/api && bun fmt",
     "fmt:tui": "cd apps/tui && bun fmt",
-    "fmt:all": "bun fmt && bun fmt:tui",
+    "fmt:all": "bun fmt && bun fmt:api && bun fmt:tui",
+    "check:api": "cd apps/api && bun check",
     "check:tui": "cd apps/tui && bun check",
+    "check:all": "bun check:api && bun check:tui",
+    "lint:api": "cd apps/api && bun lint",
     "lint:tui": "cd apps/tui && bun lint",
+    "lint:all": "bun lint:api && bun lint:tui",
     "dev:tui": "cd apps/tui && bun run src/index.ts"
   },
   "devDependencies": {
