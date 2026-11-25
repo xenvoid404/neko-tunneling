@@ -12,9 +12,11 @@
     "apps/api": {
       "name": "@nekotun/api",
       "dependencies": {
-        "drizzle-kit": "^1.0.0-rc.6",
         "drizzle-orm": "^1.0.0-rc.6",
         "zod": "^4.6.7",
+      },
+      "devDependencies": {
+        "drizzle-kit": "^1.0.0-rc.6",
       },
     },
     "apps/tui": {

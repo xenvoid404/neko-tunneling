@@ -4,5 +4,6 @@
 !.env.example
 
 # Dependencies & Package Managers
+data
 node_modules
 node_modules.bun

@@ -7,16 +7,18 @@
   ],
   "type": "module",
   "scripts": {
-    "fmt:api": "cd apps/api && bun fmt",
-    "fmt:tui": "cd apps/tui && bun fmt",
+    "fmt:api": "bun --cwd apps/api fmt",
+    "fmt:tui": "bun --cwd apps/tui fmt",
     "fmt:all": "bun fmt && bun fmt:api && bun fmt:tui",
-    "check:api": "cd apps/api && bun check",
-    "check:tui": "cd apps/tui && bun check",
+    "check:api": "bun --cwd apps/api check",
+    "check:tui": "bun --cwd apps/tui check",
     "check:all": "bun check:api && bun check:tui",
-    "lint:api": "cd apps/api && bun lint",
-    "lint:tui": "cd apps/tui && bun lint",
+    "lint:api": "bun --cwd apps/api lint",
+    "lint:tui": "bun --cwd apps/tui lint",
     "lint:all": "bun lint:api && bun lint:tui",
-    "dev:tui": "cd apps/tui && bun run src/index.ts"
+    "dev:tui": "bun --cwd apps/tui run src/index.ts",
+    "db:generate": "bun --cwd apps/api drizzle-kit generate",
+    "db:migrate": "cat apps/api/drizzle/*/*.sql | sqlite3 apps/api/data/sqlite.db"
   },
   "devDependencies": {
     "@types/bun": "latest",
