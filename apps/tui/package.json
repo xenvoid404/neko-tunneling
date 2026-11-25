@@ -1,0 +1,13 @@
+{
+  "$schema": "https://www.schemastore.org/package.json",
+  "name": "@nekotun/tui",
+  "private": true,
+  "type": "module",
+  "imports": {
+    "#lib/*": "./src/lib/*.ts"
+  },
+  "engines": {
+    "bun": ">=1.4.5"
+  },
+  "packageManager": "bun"
+}

@@ -6,6 +6,12 @@
     "apps/*"
   ],
   "type": "module",
+  "scripts": {
+    "fmt:tui": "cd apps/tui && bun fmt",
+    "fmt:all": "bun fmt && bun fmt:tui",
+    "check:tui": "cd apps/tui && bun check",
+    "lint:tui": "cd apps/tui && bun lint"
+  },
   "devDependencies": {
     "@types/bun": "latest",
     "typescript": "^7"
