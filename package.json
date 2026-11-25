@@ -16,7 +16,8 @@
     "lint:api": "bun --cwd apps/api lint",
     "lint:tui": "bun --cwd apps/tui lint",
     "lint:all": "bun lint:api && bun lint:tui",
-    "dev:tui": "bun --cwd apps/tui run src/index.ts",
+    "dev:api": "cd apps/api && bun --env-file=.env run src/index.ts",
+    "dev:tui": "bun run --cwd apps/tui src/index.ts",
     "db:generate": "bun --cwd apps/api drizzle-kit generate",
     "db:migrate": "cat apps/api/drizzle/*/*.sql | sqlite3 apps/api/data/sqlite.db"
   },

@@ -4,7 +4,10 @@
   "private": true,
   "type": "module",
   "imports": {
-    "#config": "./src/config.ts"
+    "#lib/*": "./src/lib/*.ts",
+    "#config": "./src/config.ts",
+    "#modules/docs": "./src/modules/docs/index.ts",
+    "#platform/sqlite": "./src/platform/sqlite/index.ts"
   },
   "dependencies": {
     "@elysia/openapi": "^1.4.17",
