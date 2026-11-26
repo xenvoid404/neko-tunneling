@@ -450,6 +450,39 @@ class BadvpnInstaller implements Step {
   }
 }
 
+class HaproxyInstaller implements Step {
+  public async run(): Promise<void> {
+    Logger.info('Instalasi HAProxy');
+
+    const dir = '/etc/haproxy';
+    const confPath = `${dir}/haproxy.cfg`;
+
+    await Bun.$`apt install -yq haproxy`;
+    await Systemctl.stop('haproxy');
+    await Systemctl.killPorts([80, 8080, 443, 444, 8443]);
+
+    await FileClient.resetDir(dir);
+    await FileClient.download('/config/haproxy.cfg', confPath);
+    await this.createSelfSignedCert(dir);
+
+    await Bun.$`haproxy -c -f ${confPath}`;
+    if (!(await Systemctl.start('haproxy'))) Logger.die('HAProxy gagal dijalankan.');
+  }
+
+  private async createSelfSignedCert(dir: string): Promise<void> {
+    const certs = `${dir}/certs`;
+    const key = `${certs}/key.pem`;
+    const crt = `${certs}/crt.pem`;
+    const pem = `${certs}/haproxy.pem`;
+    const subject = `/C=US/ST=Dragon/L=Butterfly/O=Sovereign/CN=changeme`;
+
+    await fsp.mkdir(certs, { recursive: true });
+    await Bun.$`openssl req -x509 -newkey rsa:2048 -nodes -days 3650 -keyout ${key} -out ${crt} -subj ${subject}`.nothrow();
+    await Bun.write(pem, (await Bun.file(crt).text()) + (await Bun.file(key).text()));
+    await fsp.chmod(pem, 0o600);
+  }
+}
+
 class Installer {
   constructor() {
     Bun.$.env({ ...process.env, DEBIAN_FRONTEND: 'noninteractive' });
@@ -466,7 +499,8 @@ class Installer {
       // new WebsocketInstaller(),
       // new WireproxyInstaller(),
       // new XrayInstaller(),
-      new BadvpnInstaller(),
+      // new BadvpnInstaller(),
+      new HaproxyInstaller(),
     ];
 
     for (const step of steps) await step.run();
