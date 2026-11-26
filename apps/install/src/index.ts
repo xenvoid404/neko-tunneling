@@ -502,6 +502,36 @@ class Fail2banInstaller implements Step {
   }
 }
 
+class FinalInstaller implements Step {
+  public async run(): Promise<void> {
+    Logger.info('Instalasi final');
+
+    await Systemctl.stop('sovereign');
+    await Systemctl.killPorts([3000]);
+    await FileClient.resetDir('/etc/nekotun');
+
+    await this.configureSshd();
+
+    await FileClient.download('/bin/neofetch', '/usr/local/bin/neofetch', 0o755);
+    await FileClient.download('/config/.profile', '/root/.profile');
+  }
+
+  private async configureSshd(): Promise<void> {
+    const sshdConfig = '/etc/ssh/sshd_config';
+    const sshdBackup = `${sshdConfig}.bak`;
+
+    await fsp.rename(sshdConfig, sshdBackup);
+    await FileClient.download('/config/sshd_config', sshdConfig);
+
+    if ((await Bun.$`sshd -t`.nothrow()).exitCode !== 0) {
+      Logger.err('Konfigurasi sshd tidak valid, melakukan rollback...');
+      await fsp.rename(sshdBackup, sshdConfig);
+      Logger.die('Rollback sshd_config berhasil, instalasi dihentikan.');
+    }
+    await fsp.rm(sshdBackup, { force: true });
+  }
+}
+
 class Installer {
   constructor() {
     Bun.$.env({ ...process.env, DEBIAN_FRONTEND: 'noninteractive' });
@@ -521,7 +551,8 @@ class Installer {
       // new BadvpnInstaller(),
       // new HaproxyInstaller(),
       // new IptablesInstaller(),
-      new Fail2banInstaller(),
+      // new Fail2banInstaller(),
+      new FinalInstaller(),
     ];
 
     for (const step of steps) await step.run();
