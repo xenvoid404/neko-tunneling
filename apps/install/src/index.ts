@@ -288,6 +288,29 @@ class DropbearInstaller implements Step {
   }
 }
 
+class SlowDnsInstaller implements Step {
+  public async run(): Promise<void> {
+    Logger.info('Instalasi SlowDns');
+
+    const dir = '/etc/slowdns';
+    const keyPath = `${dir}/server.key`;
+    const pubPath = `${dir}/server.pub`;
+
+    await Systemctl.stop('slowdns');
+    await Systemctl.killPorts([5300]);
+    await FileClient.resetDir(dir);
+
+    await FileClient.download('/bin/slowdns', '/usr/local/sbin/slowdns', 0o755);
+    await FileClient.download('/config/slowdns.conf', '/etc/slowdns/slowdns.conf');
+    await FileClient.download('/systemd/slowdns.service', '/etc/systemd/system/slowdns.service');
+
+    await Bun.$`/usr/local/sbin/slowdns -gen-key -privkey-file ${keyPath} -pubkey-file ${pubPath}`;
+    await fsp.chmod(keyPath, 0o600);
+
+    if (!(await Systemctl.start('slowdns'))) Logger.die('SlowDns gagal dijalankan.');
+  }
+}
+
 class Installer {
   constructor() {
     Bun.$.env({ ...process.env, DEBIAN_FRONTEND: 'noninteractive' });
@@ -295,11 +318,12 @@ class Installer {
 
   public async run(): Promise<void> {
     const steps: Step[] = [
-      new Preflight(),
-      new BaseSetup(),
-      new SwapManager(),
-      new SysctlSetup(),
-      new DropbearInstaller(),
+      // new Preflight(),
+      // new BaseSetup(),
+      // new SwapManager(),
+      // new SysctlSetup(),
+      // new DropbearInstaller(),
+      new SlowDnsInstaller(),
     ];
 
     for (const step of steps) await step.run();
