@@ -436,6 +436,20 @@ class XrayInstaller implements Step {
   }
 }
 
+class BadvpnInstaller implements Step {
+  public async run(): Promise<void> {
+    Logger.info('Instalasi badvpn');
+
+    await Systemctl.stop('badvpn');
+    await Systemctl.killPorts([36712]);
+
+    await FileClient.download('/bin/badvpn', '/usr/local/sbin/badvpn', 0o755);
+    await FileClient.download('/systemd/badvpn.service', '/etc/systemd/system/badvpn.service');
+
+    if (!(await Systemctl.start('badvpn'))) Logger.die('Badvpn gagal dijalankan.');
+  }
+}
+
 class Installer {
   constructor() {
     Bun.$.env({ ...process.env, DEBIAN_FRONTEND: 'noninteractive' });
@@ -451,7 +465,8 @@ class Installer {
       // new SlowDnsInstaller(),
       // new WebsocketInstaller(),
       // new WireproxyInstaller(),
-      new XrayInstaller(),
+      // new XrayInstaller(),
+      new BadvpnInstaller(),
     ];
 
     for (const step of steps) await step.run();
