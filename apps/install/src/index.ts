@@ -9,6 +9,7 @@ class Config {
   public static readonly repoUrl = 'https://cdn.nekopay.web.id';
   public static readonly swapTargetMb = 2048;
   public static readonly swapToleranceMb = 16;
+  public static readonly warpRetries = 5;
 }
 
 class Theme {
@@ -326,6 +327,68 @@ class WebsocketInstaller implements Step {
   }
 }
 
+class WireproxyInstaller implements Step {
+  public async run(): Promise<void> {
+    Logger.info('Instalasi WARP (wireproxy)');
+
+    const dir = '/etc/wireproxy';
+    const confPath = `${dir}/warp.conf`;
+
+    await Systemctl.stop('wireproxy');
+    await Systemctl.killPorts([40000]);
+    await FileClient.resetDir(dir);
+
+    await FileClient.download('/bin/wgcf', '/usr/local/bin/wgcf', 0o755);
+    await FileClient.download('/bin/wireproxy', '/usr/local/sbin/wireproxy', 0o755);
+    await FileClient.download('/config/warp.conf', confPath);
+    await FileClient.download('/systemd/wireproxy.service', '/etc/systemd/system/wireproxy.service');
+
+    const profile = await this.registerAndGenerate(dir);
+    await this.renderConf(confPath, profile);
+  }
+
+  private async registerAndGenerate(dir: string): Promise<string> {
+    let registered = false;
+    for (let attempt = 1; attempt <= Config.warpRetries && !registered; attempt++) {
+      registered =
+        (await Bun.$`wgcf register --accept-tos --config wgcf-account.toml`.cwd(dir).nothrow()).exitCode === 0;
+      if (!registered) {
+        Logger.warn(`Gagal registrasi WARP (${attempt}/${Config.warpRetries}). Retry 3 detik...`);
+        await Bun.sleep(3000);
+      }
+    }
+
+    if (!registered) return '';
+
+    await Bun.$`wgcf generate --config wgcf-account.toml --profile wgcf-profile.conf`.cwd(dir).nothrow();
+    const file = Bun.file(`${dir}/wgcf-profile.conf`);
+    return (await file.exists()) ? await file.text() : '';
+  }
+
+  private async renderConf(confPath: string, profile: string): Promise<void> {
+    const field = (key: string): string => profile.match(new RegExp(`^${key}\\s*=\\s*(.+)$`, 'm'))?.[1]?.trim() ?? '';
+    const privateKey = field('PrivateKey');
+    const publicKey = field('PublicKey');
+    const endpoint = field('Endpoint');
+    const ready = Boolean(privateKey && publicKey && endpoint);
+
+    const conf = (await Bun.file(confPath).text())
+      .replaceAll('__PRIVATE_KEY__', ready ? privateKey : 'ISI_MANUAL_PRIVATE_KEY_DISINI')
+      .replaceAll('__PUBLIC_KEY__', ready ? publicKey : 'ISI_MANUAL_PUBLIC_KEY_DISINI')
+      .replaceAll('__ENDPOINT__', ready ? endpoint : 'engage.cloudflareclient.com:2408');
+    await Bun.write(confPath, conf);
+
+    if (!ready) {
+      await Systemctl.enable('wireproxy');
+      Logger.warn('File WARP terpasang, tetapi kredensial kosong.');
+      Logger.warn(`Isi manual di ${confPath} lalu: systemctl restart wireproxy`);
+      return;
+    }
+
+    await Systemctl.start('wireproxy');
+  }
+}
+
 class Installer {
   constructor() {
     Bun.$.env({ ...process.env, DEBIAN_FRONTEND: 'noninteractive' });
@@ -339,7 +402,8 @@ class Installer {
       // new SysctlSetup(),
       // new DropbearInstaller(),
       // new SlowDnsInstaller(),
-      new WebsocketInstaller(),
+      // new WebsocketInstaller(),
+      new WireproxyInstaller(),
     ];
 
     for (const step of steps) await step.run();
