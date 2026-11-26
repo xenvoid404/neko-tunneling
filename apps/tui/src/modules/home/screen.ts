@@ -102,10 +102,10 @@ export class HomeScreen extends Screen {
       const choice = this.selected;
       this.selected = '';
 
-      if (choice === 'x') return app.quit();
       if (choice === '6') return void app.goto(new FeatureScreen());
       if (choice === '7') return void app.goto(new ServiceScreen());
       if (choice === '8') await $`reboot`;
+      if (choice === 'x') return app.quit();
     } else if (key === '\x7f' || key === '\b') {
       this.selected = this.selected.slice(0, -1);
     } else if (/^[0-9a-z]+$/i.test(key)) {
