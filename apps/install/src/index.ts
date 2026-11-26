@@ -483,6 +483,16 @@ class HaproxyInstaller implements Step {
   }
 }
 
+class IptablesInstaller implements Step {
+  public async run(): Promise<void> {
+    Logger.info('Instalasi iptables');
+    await Bun.$`apt install -yq iptables iptables-persistent`.nothrow();
+    await FileClient.download('/config/rules.v4', '/etc/iptables/rules.v4');
+    await FileClient.download('/config/rules.v6', '/etc/iptables/rules.v6');
+    if (!(await Systemctl.start('netfilter-persistent'))) Logger.die('Rules iptables gagal diterapkan.');
+  }
+}
+
 class Installer {
   constructor() {
     Bun.$.env({ ...process.env, DEBIAN_FRONTEND: 'noninteractive' });
@@ -500,7 +510,8 @@ class Installer {
       // new WireproxyInstaller(),
       // new XrayInstaller(),
       // new BadvpnInstaller(),
-      new HaproxyInstaller(),
+      // new HaproxyInstaller(),
+      new IptablesInstaller(),
     ];
 
     for (const step of steps) await step.run();
