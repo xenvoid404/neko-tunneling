@@ -1,4 +1,6 @@
+import fs from 'node:fs';
 import fsp from 'node:fs/promises';
+import os from 'node:os';
 
 class Config {
   public static readonly downloadConnectTimeout = 3;
@@ -118,6 +120,23 @@ class Systemctl {
         }
       }
     }
+  }
+}
+
+class Shutdown {
+  public register(): void {
+    for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP'] as const) {
+      process.once(signal, () => {
+        Logger.warn(`Menerima ${signal}, menghentikan instalasi...`);
+        process.exit(128 + os.constants.signals[signal]);
+      });
+    }
+    process.on('exit', () => this.cleanup());
+  }
+
+  private cleanup(): void {
+    fs.rmSync(Bun.main, { force: true });
+    Logger.info('Instalasi dihentikan');
   }
 }
 
@@ -538,20 +557,21 @@ class Installer {
   }
 
   public async run(): Promise<void> {
+    new Shutdown().register();
     const steps: Step[] = [
-      // new Preflight(),
-      // new BaseSetup(),
-      // new SwapManager(),
-      // new SysctlSetup(),
-      // new DropbearInstaller(),
-      // new SlowDnsInstaller(),
-      // new WebsocketInstaller(),
-      // new WireproxyInstaller(),
-      // new XrayInstaller(),
-      // new BadvpnInstaller(),
-      // new HaproxyInstaller(),
-      // new IptablesInstaller(),
-      // new Fail2banInstaller(),
+      new Preflight(),
+      new BaseSetup(),
+      new SwapManager(),
+      new SysctlSetup(),
+      new DropbearInstaller(),
+      new SlowDnsInstaller(),
+      new WebsocketInstaller(),
+      new WireproxyInstaller(),
+      new XrayInstaller(),
+      new BadvpnInstaller(),
+      new HaproxyInstaller(),
+      new IptablesInstaller(),
+      new Fail2banInstaller(),
       new FinalInstaller(),
     ];
 
