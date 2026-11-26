@@ -1,3 +1,7 @@
+class Config {
+  public static readonly minOsVersion: Record<string, number> = { debian: 12, ubuntu: 24 };
+}
+
 class Theme {
   public static readonly NC = '\x1b[0m';
   public static readonly RED = '#ff0000';
@@ -42,6 +46,7 @@ class Preflight implements Step {
     this.checkRoot();
     this.checkArch();
     await this.checkVirt();
+    await this.checkOs();
   }
 
   private checkRoot(): void {
@@ -63,6 +68,26 @@ class Preflight implements Step {
     const virt = (await Bun.$`systemd-detect-virt`.nothrow().text()).trim();
     if (virt !== 'kvm') Logger.die(`Terdeteksi virtualisasi ${virt || 'none'}, hanya KVM yang didukung.`);
     Logger.ok('Virtualisasi didukung');
+  }
+
+  private async checkOs(): Promise<void> {
+    Logger.info('Cek sistem operasi..');
+
+    const file = Bun.file('/etc/os-release');
+    if (!(await file.exists())) Logger.die('Tidak bisa mendeteksi OS (/etc/os-release tidak ada).');
+
+    const text = await file.text();
+    const vars = Object.fromEntries(
+      Array.from(text.matchAll(/^(\w+)=["']?([^"'\n]*)/gm), (m) => [m[1]!, m[2]!] as const),
+    );
+    const id = vars.ID ?? '';
+    const version = vars.VERSION_ID ?? '';
+
+    const min = Config.minOsVersion[id];
+    if (min === undefined) Logger.die(`OS tidak didukung: ${id}`);
+    else if ((parseInt(version, 10) || 0) < min) Logger.die(`Butuh ${id} ${min}+, ini ${version}.`);
+
+    Logger.ok(`${id} ${version} didukung.`);
   }
 }
 
