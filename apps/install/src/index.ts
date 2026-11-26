@@ -493,6 +493,15 @@ class IptablesInstaller implements Step {
   }
 }
 
+class Fail2banInstaller implements Step {
+  public async run(): Promise<void> {
+    Logger.info('Instalasi Fail2ban');
+    await Bun.$`apt install -yq fail2ban`;
+    await FileClient.download('/config/jail.local', '/etc/fail2ban/jail.local');
+    if (!(await Systemctl.start('fail2ban'))) Logger.die('Fail2ban gagal dijalankan.');
+  }
+}
+
 class Installer {
   constructor() {
     Bun.$.env({ ...process.env, DEBIAN_FRONTEND: 'noninteractive' });
@@ -511,7 +520,8 @@ class Installer {
       // new XrayInstaller(),
       // new BadvpnInstaller(),
       // new HaproxyInstaller(),
-      new IptablesInstaller(),
+      // new IptablesInstaller(),
+      new Fail2banInstaller(),
     ];
 
     for (const step of steps) await step.run();
