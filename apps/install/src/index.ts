@@ -311,6 +311,21 @@ class SlowDnsInstaller implements Step {
   }
 }
 
+class WebsocketInstaller implements Step {
+  public async run(): Promise<void> {
+    Logger.info('Instalasi proxy websocket');
+
+    await Systemctl.stop('websocket');
+    await Systemctl.killPorts([1230]);
+
+    await FileClient.download('/bin/websocket', '/usr/local/sbin/websocket', 0o755);
+    await FileClient.download('/config/websocket.yml', '/usr/local/sbin/websocket.yml');
+    await FileClient.download('/systemd/websocket.service', '/etc/systemd/system/websocket.service');
+
+    if (!(await Systemctl.start('websocket'))) Logger.die('Websocket gagal dijalankan.');
+  }
+}
+
 class Installer {
   constructor() {
     Bun.$.env({ ...process.env, DEBIAN_FRONTEND: 'noninteractive' });
@@ -323,7 +338,8 @@ class Installer {
       // new SwapManager(),
       // new SysctlSetup(),
       // new DropbearInstaller(),
-      new SlowDnsInstaller(),
+      // new SlowDnsInstaller(),
+      new WebsocketInstaller(),
     ];
 
     for (const step of steps) await step.run();
