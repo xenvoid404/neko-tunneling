@@ -70,6 +70,54 @@ class FileClient {
     if (text.split('\n').includes(line)) return;
     await fsp.appendFile(dest, `${text === '' || text.endsWith('\n') ? '' : '\n'}${line}\n`);
   }
+
+  public static async resetDir(dir: string): Promise<void> {
+    await fsp.rm(dir, { recursive: true, force: true });
+    await fsp.mkdir(dir, { recursive: true });
+  }
+}
+
+class Systemctl {
+  public static async stop(svc: string): Promise<void> {
+    await Bun.$`systemctl disable --now ${svc}`.nothrow();
+  }
+
+  public static async enable(svc: string): Promise<void> {
+    await Bun.$`systemctl daemon-reload`;
+    await Bun.$`systemctl enable ${svc}`.nothrow();
+  }
+
+  public static async start(svc: string): Promise<boolean> {
+    await this.enable(svc);
+    await Bun.$`systemctl restart ${svc}`.nothrow();
+
+    if ((await Bun.$`systemctl is-active --quiet ${svc}`.nothrow()).exitCode === 0) {
+      Logger.ok(`Service ${svc} aktif.`);
+      return true;
+    }
+
+    Logger.err(`Service ${svc} gagal jalan. Log terakhir:`);
+    await Bun.$`journalctl -u ${svc} -n 15 --no-pager`.nothrow();
+    return false;
+  }
+
+  public static async killPorts(ports: number[]): Promise<void> {
+    const out = await Bun.$`ss -tulnpH`.nothrow().text();
+
+    for (const line of out.split('\n')) {
+      const local = line.trim().split(/\s+/)[4] ?? '';
+      const port = Number(local.slice(local.lastIndexOf(':') + 1));
+      if (!ports.includes(port)) continue;
+
+      for (const [, pid] of line.matchAll(/pid=(\d+)/g)) {
+        try {
+          process.kill(Number(pid), 'SIGKILL');
+        } catch {
+          // proses sudah tidak ada
+        }
+      }
+    }
+  }
 }
 
 interface Step {
@@ -191,13 +239,68 @@ class SysctlSetup implements Step {
   }
 }
 
+class DropbearInstaller implements Step {
+  public async run(): Promise<void> {
+    Logger.info('Instalasi dropbear');
+
+    const tarball = '/tmp/dropbear.tar.gz';
+    const workDir = '/tmp/dropbear-extract';
+
+    await Systemctl.stop('dropbear');
+    await Systemctl.killPorts([90, 143, 69]);
+
+    await FileClient.resetDir(workDir);
+    await FileClient.download('/dropbear/dropbear-2019.78.tar.gz', tarball);
+
+    await this.installBinaries(tarball, workDir);
+    await this.generateHostKeys();
+    await this.registerShells();
+
+    await FileClient.download('/config/issue.net', '/etc/issue.net');
+    await FileClient.download('/config/dropbear', '/etc/default/dropbear');
+    await FileClient.download('/systemd/dropbear.service', '/usr/lib/systemd/system/dropbear.service');
+
+    if (!(await Systemctl.start('dropbear'))) Logger.die('Dropbear gagal dijalankan.');
+  }
+
+  private async installBinaries(tarball: string, workDir: string): Promise<void> {
+    const bytes = await Bun.file(tarball).bytes();
+    await new Bun.Archive(bytes).extract(workDir);
+
+    for (const [name, dest] of [
+      ['dropbear', '/usr/sbin/dropbear'],
+      ['dropbearkey', '/usr/bin/dropbearkey'],
+    ] as const) {
+      await fsp.rename(`${workDir}/${name}`, dest);
+      await fsp.chmod(dest, 0o755);
+    }
+  }
+
+  private async generateHostKeys(): Promise<void> {
+    await FileClient.resetDir('/etc/dropbear');
+    await Bun.$`/usr/bin/dropbearkey -t rsa -f /etc/dropbear/dropbear_rsa_host_key -s 2048`.nothrow();
+    await Bun.$`/usr/bin/dropbearkey -t ecdsa -f /etc/dropbear/dropbear_ecdsa_host_key`.nothrow();
+  }
+
+  private async registerShells(): Promise<void> {
+    await FileClient.ensureLine('/etc/shells', '/bin/false');
+    await FileClient.ensureLine('/etc/shells', '/usr/sbin/nologin');
+  }
+}
+
 class Installer {
   constructor() {
     Bun.$.env({ ...process.env, DEBIAN_FRONTEND: 'noninteractive' });
   }
 
   public async run(): Promise<void> {
-    const steps: Step[] = [new Preflight(), new BaseSetup(), new SwapManager(), new SysctlSetup()];
+    const steps: Step[] = [
+      new Preflight(),
+      new BaseSetup(),
+      new SwapManager(),
+      new SysctlSetup(),
+      new DropbearInstaller(),
+    ];
 
     for (const step of steps) await step.run();
   }
