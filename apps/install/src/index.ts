@@ -41,6 +41,7 @@ class Preflight implements Step {
   public async run(): Promise<void> {
     this.checkRoot();
     this.checkArch();
+    await this.checkVirt();
   }
 
   private checkRoot(): void {
@@ -51,9 +52,17 @@ class Preflight implements Step {
 
   private checkArch(): void {
     Logger.info('Cek arsitektur CPU..');
-    if (process.arch !== 'x64')
+    if (process.arch !== 'x64') {
       Logger.die(`Arsitektur ${process.arch} tidak didukung. Script ini hanya untuk amd64 (x86_64).`);
+    }
     Logger.ok('Arsitektur CPU didukung');
+  }
+
+  private async checkVirt(): Promise<void> {
+    Logger.info('Cek jenis virtualisasi..');
+    const virt = (await Bun.$`systemd-detect-virt`.nothrow().text()).trim();
+    if (virt !== 'kvm') Logger.die(`Terdeteksi virtualisasi ${virt || 'none'}, hanya KVM yang didukung.`);
+    Logger.ok('Virtualisasi didukung');
   }
 }
 
