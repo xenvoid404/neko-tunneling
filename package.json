@@ -19,6 +19,7 @@
     "lint:install": "bun --cwd apps/install lint",
     "lint:tui": "bun --cwd apps/tui lint",
     "lint:all": "bun lint:api && bun lint:install && bun lint:tui",
+    "build:install": "bun --cwd=apps/install build --compile --aot --target=bun-linux-x64 --format=esm --minify --sourcemap=none --trim src/index.ts --outfile=bin/install",
     "dev:api": "cd apps/api && bun --env-file=.env run src/index.ts",
     "dev:install": "cd apps/install && bun run src/index.ts",
     "dev:tui": "bun run --cwd apps/tui src/index.ts",
