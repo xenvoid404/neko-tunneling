@@ -124,13 +124,24 @@ class Preflight implements Step {
   }
 }
 
+class BaseSetup implements Step {
+  public async run(): Promise<void> {
+    Logger.info('Konfigurasi dasar sistem');
+    await Bun.$`apt remove --purge -yq nginx apache2`.nothrow();
+    await Bun.$`apt update && apt upgrade -yq`.nothrow();
+    await Bun.$`apt clean && apt autoremove -yq`.nothrow();
+    await Bun.$`apt install -yq curl wget screen build-essential software-properties-common`.nothrow();
+    Logger.ok('Setup dasar selesai');
+  }
+}
+
 class Installer {
   constructor() {
     Bun.$.env({ ...process.env, DEBIAN_FRONTEND: 'noninteractive' });
   }
 
   public async run(): Promise<void> {
-    const steps: Step[] = [new Preflight()];
+    const steps: Step[] = [new Preflight(), new BaseSetup()];
 
     for (const step of steps) await step.run();
   }
