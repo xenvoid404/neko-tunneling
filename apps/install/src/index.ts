@@ -40,12 +40,20 @@ interface Step {
 class Preflight implements Step {
   public async run(): Promise<void> {
     this.checkRoot();
+    this.checkArch();
   }
 
   private checkRoot(): void {
     Logger.info('Cek root..');
     if (process.getuid?.() !== 0) Logger.die('Jalankan sebagai root (sudo atau login root langsung).');
     Logger.ok('Akses root');
+  }
+
+  private checkArch(): void {
+    Logger.info('Cek arsitektur CPU..');
+    if (process.arch !== 'x64')
+      Logger.die(`Arsitektur ${process.arch} tidak didukung. Script ini hanya untuk amd64 (x86_64).`);
+    Logger.ok('Arsitektur CPU didukung');
   }
 }
 
