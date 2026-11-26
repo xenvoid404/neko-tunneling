@@ -1,6 +1,10 @@
 import fsp from 'node:fs/promises';
 
 class Config {
+  public static readonly downloadConnectTimeout = 3;
+  public static readonly downloadMaxTime = 300;
+  public static readonly downloadRetries = 3;
+  public static readonly downloadRetryDelay = 2;
   public static readonly minOsVersion: Record<string, number> = { debian: 12, ubuntu: 24 };
   public static readonly repoUrl = 'https://cdn.nekopay.web.id';
   public static readonly swapTargetMb = 2048;
@@ -43,6 +47,23 @@ class Logger {
 }
 
 class FileClient {
+  public static async download(rel: string, dest: string, mode?: number): Promise<void> {
+    const url = Config.repoUrl + rel;
+    const tmp = `${dest}.tmp`;
+    const { downloadConnectTimeout, downloadRetries, downloadRetryDelay, downloadMaxTime } = Config;
+
+    try {
+      await Bun.$`curl -fL --progress-bar --connect-timeout ${downloadConnectTimeout} --retry ${downloadRetries} --retry-delay ${downloadRetryDelay} --retry-all-errors --max-time ${downloadMaxTime} -o ${tmp} ${url}`;
+      if (Bun.file(tmp).size === 0) throw new Error('file kosong');
+
+      if (mode) await fsp.chmod(tmp, mode);
+      await fsp.rename(tmp, dest);
+    } catch (err) {
+      await fsp.rm(tmp, { force: true });
+      Logger.die(`Gagal mengunduh ${rel} setelah ${downloadRetries} percobaan: ${err}`);
+    }
+  }
+
   public static async ensureLine(dest: string, line: string): Promise<void> {
     const file = Bun.file(dest);
     const text = (await file.exists()) ? await file.text() : '';
@@ -159,13 +180,24 @@ class SwapManager implements Step {
   }
 }
 
+class SysctlSetup implements Step {
+  public async run(): Promise<void> {
+    Logger.info('Konfigurasi sysctl');
+    await FileClient.download('/config/99-nekotun.conf', '/etc/sysctl.d/99-nekotun.conf');
+    await Bun.$`sysctl --system`.nothrow();
+    const cc = (await Bun.$`sysctl -n net.ipv4.tcp_congestion_control`.nothrow().text()).trim();
+    if (cc === 'bbr') Logger.ok('BBR aktif');
+    else Logger.warn(`BBR tidak aktif (${cc}), kernel VPS mungkin tidak mendukung.`);
+  }
+}
+
 class Installer {
   constructor() {
     Bun.$.env({ ...process.env, DEBIAN_FRONTEND: 'noninteractive' });
   }
 
   public async run(): Promise<void> {
-    const steps: Step[] = [new Preflight(), new BaseSetup(), new SwapManager()];
+    const steps: Step[] = [new Preflight(), new BaseSetup(), new SwapManager(), new SysctlSetup()];
 
     for (const step of steps) await step.run();
   }
