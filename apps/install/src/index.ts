@@ -389,6 +389,53 @@ class WireproxyInstaller implements Step {
   }
 }
 
+class XrayInstaller implements Step {
+  public async run(): Promise<void> {
+    Logger.info('Instalasi xray');
+
+    const tarball = '/tmp/xray.tar.gz';
+    const workDir = '/tmp/xray-extract';
+    const confDir = '/etc/xray/conf.d';
+
+    await Systemctl.stop('xray');
+    await Systemctl.killPorts([62789, 10001, 10011, 10021, 10002, 10012, 10022, 10003, 10013, 10023]);
+
+    await FileClient.resetDir(workDir);
+    await FileClient.resetDir(confDir);
+    await FileClient.resetDir('/usr/local/share/xray');
+    await FileClient.resetDir('/var/log/xray');
+
+    await FileClient.download('/xray/conf.tar.gz', tarball);
+    await this.installConf(tarball, workDir);
+    await fsp.rename(workDir, confDir);
+
+    await FileClient.download('/xray/geodat/geoip.dat', '/usr/local/share/xray/geoip.dat');
+    await FileClient.download('/xray/geodat/geosite.dat', '/usr/local/share/xray/geosite.dat');
+    await FileClient.download('/bin/xray', '/usr/local/sbin/xray', 0o755);
+    await FileClient.download('/systemd/xray.service', '/etc/systemd/system/xray.service');
+
+    if (!(await Systemctl.start('xray'))) Logger.die('Xray gagal dijalankan.');
+  }
+
+  private async installConf(tarball: string, workDir: string): Promise<void> {
+    const bytes = await Bun.file(tarball).bytes();
+    await new Bun.Archive(bytes).extract(workDir);
+
+    const vmessPath = `${workDir}/002-vmess.json`;
+    const vlessPath = `${workDir}/003-vless.json`;
+    const trojanPath = `${workDir}/004-trojan.json`;
+
+    const vmessRpl = (await Bun.file(vmessPath).text()).replaceAll('__UUID__', Bun.randomUUIDv7());
+    await Bun.write(vmessPath, vmessRpl);
+
+    const vlessRpl = (await Bun.file(vlessPath).text()).replaceAll('__UUID__', Bun.randomUUIDv7());
+    await Bun.write(vlessPath, vlessRpl);
+
+    const trojanRpl = (await Bun.file(trojanPath).text()).replaceAll('__UUID__', Bun.randomUUIDv7());
+    await Bun.write(trojanPath, trojanRpl);
+  }
+}
+
 class Installer {
   constructor() {
     Bun.$.env({ ...process.env, DEBIAN_FRONTEND: 'noninteractive' });
@@ -403,7 +450,8 @@ class Installer {
       // new DropbearInstaller(),
       // new SlowDnsInstaller(),
       // new WebsocketInstaller(),
-      new WireproxyInstaller(),
+      // new WireproxyInstaller(),
+      new XrayInstaller(),
     ];
 
     for (const step of steps) await step.run();
