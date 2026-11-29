@@ -1,0 +1,19 @@
+import { integer, sqliteTable, text } from 'drizzle-orm/sqlite-core';
+
+export const users = sqliteTable('users', {
+  id: integer('id', { mode: 'number' }).primaryKey({ autoIncrement: true }).notNull(),
+  protocol: text('protocol', { enum: ['ssh', 'vmess', 'vless', 'trojan'] }).notNull(),
+  username: text('username').unique().notNull(),
+  password: text('password').notNull(),
+  limitIp: integer('limit_ip', { mode: 'number' }).notNull(),
+  limitQuota: integer('limit_quota', { mode: 'number' }).notNull(),
+  status: text('status', { enum: ['active', 'locked', 'deleted'] }),
+  expiredAt: integer('expired_at', { mode: 'timestamp' }).notNull(),
+  createdAt: integer('created_at', { mode: 'timestamp' })
+    .$defaultFn(() => new Date())
+    .notNull(),
+  updatedAt: integer('updated_at', { mode: 'timestamp' })
+    .$defaultFn(() => new Date())
+    .$onUpdateFn(() => new Date())
+    .notNull(),
+});
