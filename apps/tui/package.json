@@ -9,6 +9,7 @@
     "#modules/home/*": "./src/modules/home/*.ts",
     "#modules/reboot/*": "./src/modules/reboot/*.ts",
     "#modules/service/*": "./src/modules/service/*.ts",
+    "#modules/ssh/*": "./src/modules/ssh/*.ts",
     "#types": "./src/types/index.ts",
     "#utils/*": "./src/utils/*.ts",
     "#utils": "./src/utils.ts"
