@@ -15,11 +15,8 @@
     "check:install": "bun --cwd apps/install check",
     "check:tui": "bun --cwd apps/tui check",
     "check:all": "bun check:api && bun check:install && bun check:tui",
-    "lint:api": "bun --cwd apps/api lint",
-    "lint:install": "bun --cwd apps/install lint",
-    "lint:tui": "bun --cwd apps/tui lint",
-    "lint:all": "bun lint:api && bun lint:install && bun lint:tui",
     "build:install": "bun --cwd=apps/install build --compile --aot --target=bun-linux-x64 --format=esm --minify --sourcemap=none --trim src/index.ts --outfile=bin/install",
+    "build:tui": "bun --cwd=apps/tui build --compile --aot --target=bun-linux-x64 --format=esm --minify --sourcemap=none --trim src/index.ts --outfile=bin/menu",
     "dev:api": "cd apps/api && bun --env-file=.env run src/index.ts",
     "dev:install": "cd apps/install && bun run src/index.ts",
     "dev:tui": "bun run --cwd apps/tui src/index.ts",
@@ -28,7 +25,7 @@
   },
   "devDependencies": {
     "@types/bun": "latest",
-    "typescript": "^7"
+    "typescript": "^7.0.2"
   },
   "engines": {
     "bun": ">=1.4.5"

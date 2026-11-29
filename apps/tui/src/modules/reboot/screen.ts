@@ -87,7 +87,7 @@ class RebootSetDateScreen implements Screen {
 
     shell.add(
       new Box(renderer)
-        .add(new Text(renderer, { content: '- Masukkan angka jam saja [0-23', paddingLeft: 1 }))
+        .add(new Text(renderer, { content: '- Masukkan angka jam saja [0-23]', paddingLeft: 1 }))
         .add(new Text(renderer, { content: '- Kosongkan input untuk membatalkan', paddingLeft: 1 }))
         .build(),
     );

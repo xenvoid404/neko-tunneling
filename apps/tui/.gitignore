@@ -1,3 +1,6 @@
 # Dependencies & Package Managers
 node_modules
 node_modules.bun
+
+# Build Outputs & Generated Dist
+bin

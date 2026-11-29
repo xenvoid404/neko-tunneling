@@ -10,6 +10,7 @@ import { StatusBar } from '#components/status-bar';
 import { Text } from '#components/text';
 import type { App } from '#lib/app';
 import { RebootScreen } from '#modules/reboot/screen';
+import { ServiceScreen } from '#modules/service/screen';
 import type { Screen } from '#types';
 import { Color, System, Systemctl } from '#utils';
 
@@ -118,6 +119,8 @@ export class HomeScreen implements Screen {
   }
   public async onKey(app: App, choice: string): Promise<void> {
     switch (choice) {
+      case '13':
+        return app.goto(new ServiceScreen());
       case '14':
         return app.goto(new RebootScreen());
       case '15':
