@@ -23,8 +23,8 @@
     "dev:api": "cd apps/api && bun --env-file=.env run src/index.ts",
     "dev:install": "cd apps/install && bun run src/index.ts",
     "dev:tui": "bun run --cwd apps/tui src/index.ts",
-    "db:generate": "bun --cwd apps/api drizzle-kit generate",
-    "db:migrate": "cat apps/api/drizzle/*/*.sql | sqlite3 apps/api/data/sqlite.db"
+    "db:generate": "bun --cwd packages/core drizzle-kit generate",
+    "db:migrate": "cat packages/core/drizzle/*/*.sql | sqlite3 packages/core/data/sqlite.db"
   },
   "devDependencies": {
     "@types/bun": "latest",
