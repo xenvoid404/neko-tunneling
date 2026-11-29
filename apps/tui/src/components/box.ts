@@ -1,57 +1,39 @@
-import { Ansi } from '#lib/ansi';
-import { Component } from '#lib/component';
-import { Theme } from '#lib/theme';
+import type { BoxOptions, CliRenderer } from '@opentui/core';
+import { BoxRenderable } from '@opentui/core';
 
-const SEP = Symbol('separator');
+import type { Children, Component } from '#types';
+import { Color } from '#utils';
 
-export class Box extends Component {
-  private _w = 46;
-  private _color = Theme.textBorder;
-  private _title = '';
-  private _lines: (string | typeof SEP)[] = [];
+export class Box implements Component {
+  private readonly opts: BoxOptions;
+  private readonly children: (Children | Component)[] = [];
 
-  public width(n: number) {
-    this._w = n;
-    return this;
-  }
-  public color(c: string) {
-    this._color = c;
-    return this;
-  }
-  public title(t: string) {
-    this._title = t;
-    return this;
-  }
-  public add(...items: (string | string[] | Component)[]) {
-    for (const i of items) {
-      if (typeof i === 'string') this._lines.push(i);
-      else if (Array.isArray(i)) this._lines.push(...i);
-      else this._lines.push(...i.render());
-    }
-    return this;
-  }
-  public separator() {
-    this._lines.push(SEP);
-    return this;
+  constructor(
+    private readonly renderer: CliRenderer,
+    opts: BoxOptions = {},
+  ) {
+    this.opts = { border: true, borderColor: Color.AzureBlue, width: '100%', ...opts };
   }
 
-  public render() {
-    const w = this._w;
-    const c = this._color;
-    const top = this._title
-      ? Ansi.paint(c, '┌─ ') +
-        Ansi.paint(Theme.textAccent, this._title) +
-        Ansi.paint(c, ' ' + '─'.repeat(Math.max(0, w - Ansi.vlen(this._title) - 3)) + '┐')
-      : Ansi.paint(c, '┌' + '─'.repeat(w) + '┐');
-
-    return [
-      top,
-      ...this._lines.map((l) =>
-        l === SEP
-          ? Ansi.paint(c, '├' + '─'.repeat(w) + '┤')
-          : Ansi.paint(c, '│') + ' ' + Ansi.padEnd(l, w - 1) + Ansi.paint(c, '│'),
-      ),
-      Ansi.paint(c, '└' + '─'.repeat(w) + '┘'),
-    ];
+  public separator(opts: BoxOptions = {}): this {
+    return this.add({
+      build: () =>
+        new BoxRenderable(this.renderer, {
+          width: '100%',
+          height: 1,
+          border: ['top'],
+          borderColor: Color.AzureBlue,
+          ...opts,
+        }),
+    });
+  }
+  public add(...children: (Children | Component)[]): this {
+    this.children.push(...children);
+    return this;
+  }
+  public build(): BoxRenderable {
+    const box = new BoxRenderable(this.renderer, this.opts);
+    for (const c of this.children) box.add('build' in c ? c.build() : c);
+    return box;
   }
 }

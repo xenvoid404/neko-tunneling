@@ -1,27 +1,39 @@
-import { Ansi } from '#lib/ansi';
-import { Component } from '#lib/component';
-import { Theme } from '#lib/theme';
+import type { BoxOptions, CliRenderer } from '@opentui/core';
+import { BoxRenderable, fg, t, TextRenderable } from '@opentui/core';
 
-export class StatusBar extends Component {
-  private _items: [string, boolean][] = [];
-  private _gap = 1;
+import type { Component } from '#types';
+import { Color } from '#utils';
 
-  public gap(n: number) {
-    this._gap = Math.max(0, n);
+export class StatusBar implements Component {
+  private readonly opts: BoxOptions;
+  private readonly items: { label: string; ok: boolean }[] = [];
+
+  constructor(
+    private readonly renderer: CliRenderer,
+    opts: BoxOptions = {},
+  ) {
+    this.opts = {
+      flexDirection: 'row',
+      width: '100%',
+      justifyContent: 'center',
+      gap: 1,
+      ...opts,
+    };
+  }
+
+  public add(label: string, ok: boolean): this {
+    this.items.push({ label, ok });
     return this;
   }
-  public add(label: string, ok: boolean) {
-    this._items.push([label, ok]);
-    return this;
-  }
 
-  public render() {
-    const pad = ' '.repeat(this._gap);
-    const sep = pad + Ansi.paint(Theme.textBorder, '|') + pad;
-    return [
-      this._items
-        .map(([l, ok]) => `${l} : ${Ansi.paint(ok ? Theme.textSuccess : Theme.textError, ok ? 'ON' : 'OFF')}`)
-        .join(sep),
-    ];
+  public build(): BoxRenderable {
+    const box = new BoxRenderable(this.renderer, this.opts);
+
+    this.items.forEach((item, i) => {
+      const status = item.ok ? fg(Color.Lime)('ON') : fg(Color.Red)('OFF');
+      box.add(new TextRenderable(this.renderer, { content: t`${item.label} : ${status}` }));
+      if (i < this.items.length - 1) box.add(new TextRenderable(this.renderer, { content: '│', fg: Color.AzureBlue }));
+    });
+    return box;
   }
 }

@@ -1,44 +1,34 @@
-import { Ansi } from '#lib/ansi';
-import { Component } from '#lib/component';
+import type { CliRenderer, TextOptions } from '@opentui/core';
+import { BoxRenderable, TextRenderable } from '@opentui/core';
 
-type RowColors = {
-  key?: string;
-  value?: string;
-  suffix?: string;
-};
+import type { Component } from '#types';
 
-type Row = {
-  key: string;
-  value: string;
-  suffix?: string;
-  colors: RowColors;
-};
+interface Row {
+  key: TextOptions;
+  value: TextOptions;
+  suffix?: TextOptions;
+}
 
-export class KeyValue extends Component {
-  private _rows: Row[] = [];
-  private _defaults: Required<RowColors> = { key: '', value: '', suffix: '' };
-  private _kw = 8;
+export class KeyValue implements Component {
+  private readonly rows: Row[] = [];
 
-  public keyWidth(n: number) {
-    this._kw = n;
-    return this;
-  }
-  public colors(c: RowColors) {
-    this._defaults = { ...this._defaults, ...c };
-    return this;
-  }
-  public add(key: string, value: string, suffix?: string, colors: RowColors = {}) {
-    this._rows.push({ key, value, ...(suffix && { suffix }), colors });
+  constructor(private readonly renderer: CliRenderer) {}
+
+  public add(row: Row): this {
+    this.rows.push(row);
     return this;
   }
 
-  public render() {
-    return this._rows.map(({ key, value, suffix, colors }) => {
-      const c = { ...this._defaults, ...colors };
-      const k = c.key ? Ansi.paint(c.key, key) : key;
-      const v = c.value ? Ansi.paint(c.value, value) : value;
-      const s = suffix ? Ansi.paint(c.suffix, suffix) : '';
-      return `${Ansi.padEnd(k, this._kw)}: ${v}${s}`;
+  public build(): BoxRenderable {
+    const col = new BoxRenderable(this.renderer, { flexDirection: 'column', width: '100%' });
+    this.rows.map((row) => {
+      const cel = new BoxRenderable(this.renderer, { flexDirection: 'row', width: '100%' });
+      cel.add(new TextRenderable(this.renderer, { paddingLeft: 1, width: 12, ...row.key }));
+      cel.add(new TextRenderable(this.renderer, { content: ':' }));
+      cel.add(new TextRenderable(this.renderer, { paddingLeft: 1, ...row.value }));
+      if (row.suffix) cel.add(new TextRenderable(this.renderer, row.suffix));
+      col.add(cel);
     });
+    return col;
   }
 }

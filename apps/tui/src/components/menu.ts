@@ -1,33 +1,44 @@
-import { Component } from '#lib/component';
+import type { BoxOptions, CliRenderer } from '@opentui/core';
+import { BoxRenderable, fg, t, TextRenderable } from '@opentui/core';
 
-import { HStack } from './hstack';
+import type { Component } from '#types';
+import { Color } from '#utils';
 
-export class Menu extends Component {
-  private _items: string[] = [];
-  private _cols = 1;
-  private _cw = 22;
+export class Menu implements Component {
+  private readonly opts: BoxOptions;
+  private readonly items: { key: string; label: string }[] = [];
+  private cols = 1;
 
-  items(...i: string[]) {
-    this._items = i;
-    return this;
-  }
-  columns(n: number) {
-    this._cols = n;
-    return this;
-  }
-  colWidth(n: number) {
-    this._cw = n;
-    return this;
+  constructor(
+    private readonly renderer: CliRenderer,
+    opts: BoxOptions = {},
+  ) {
+    this.opts = { flexDirection: 'row', width: '100%', ...opts };
   }
 
-  render() {
-    const per = Math.ceil(this._items.length / this._cols);
-    const groups = Array.from({ length: this._cols }, (_, i) =>
-      this._items.slice(i * per, (i + 1) * per).map((t) => t),
-    );
-    return new HStack()
-      .cols(...groups)
-      .widths(...Array(this._cols).fill(this._cw))
-      .render();
+  public columns(c: number): this {
+    this.cols = c;
+    return this;
+  }
+  public add(key: string, label: string): this {
+    this.items.push({ key, label });
+    return this;
+  }
+
+  public build(): BoxRenderable {
+    const box = new BoxRenderable(this.renderer, this.opts);
+    const per = Math.ceil(this.items.length / this.cols);
+
+    for (let c = 0; c < this.cols; c++) {
+      const col = new BoxRenderable(this.renderer, { flexDirection: 'column', flexGrow: 1, paddingLeft: 1 });
+      for (const item of this.items.slice(c * per, (c + 1) * per)) {
+        const key = fg(Color.Blue)(`${item.key}.)`);
+        const bullet = fg(Color.Orange)('⋈');
+        col.add(new TextRenderable(this.renderer, { content: t`${key} ${bullet} ${item.label}` }));
+      }
+      box.add(col);
+    }
+
+    return box;
   }
 }

@@ -221,7 +221,7 @@ class BaseSetup implements Step {
     await Bun.$`apt remove --purge -yq nginx apache2`.nothrow();
     await Bun.$`apt update && apt upgrade -yq`.nothrow();
     await Bun.$`apt clean && apt autoremove -yq`.nothrow();
-    await Bun.$`apt install -yq curl wget screen build-essential software-properties-common`.nothrow();
+    await Bun.$`apt install -yq curl vnstat wget screen build-essential software-properties-common`.nothrow();
     Logger.ok('Setup dasar selesai');
   }
 }

@@ -6,10 +6,14 @@
   "imports": {
     "#components/*": "./src/components/*.ts",
     "#lib/*": "./src/lib/*.ts",
-    "#modules/feature/*": "./src/modules/feature/*.ts",
     "#modules/home/*": "./src/modules/home/*.ts",
-    "#modules/service/*": "./src/modules/service/*.ts",
-    "#utils/*": "./src/utils/*.ts"
+    "#modules/reboot/*": "./src/modules/reboot/*.ts",
+    "#types": "./src/types/index.ts",
+    "#utils/*": "./src/utils/*.ts",
+    "#utils": "./src/utils.ts"
+  },
+  "dependencies": {
+    "@opentui/core": "^0.9.9"
   },
   "engines": {
     "bun": ">=1.4.5"

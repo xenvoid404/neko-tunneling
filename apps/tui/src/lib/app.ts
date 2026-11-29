@@ -1,50 +1,57 @@
-import { Ansi } from './ansi';
-import type { Screen } from './screen';
+import { createCliRenderer, ScrollBoxRenderable } from '@opentui/core';
+import type { CliRenderer } from '@opentui/core';
+
+import type { Screen } from '#types';
 
 export class App {
-  private current!: Screen;
-  private queue: Promise<void | boolean> = Promise.resolve();
+  public renderer!: CliRenderer;
+  public shell!: ScrollBoxRenderable;
+  private stack: Screen[] = [];
 
-  public screen(s: Screen) {
-    this.current = s;
-    return this;
+  public async goto(s: Screen): Promise<void> {
+    this.stack.push(s);
+    await this.show(s);
   }
-  public async goto(s: Screen) {
-    this.current = s;
-    await this.refresh();
+  public async refresh(): Promise<void> {
+    const s = this.stack.at(-1);
+    if (s) await this.show(s);
   }
-  public async refresh() {
-    await this.current.load();
-    this.render();
+  public async back(): Promise<void> {
+    this.stack.pop();
+    const s = this.stack.at(-1);
+    if (s) await this.show(s);
   }
-  public render() {
-    process.stdout.write(Ansi.clear + this.current.view().join('\n'));
-  }
-  public quit() {
-    process.stdout.write(Ansi.show + Ansi.clear);
-    process.stdin.setRawMode(false);
-    process.exit(0);
+  public quit(): void {
+    this.renderer.destroy();
   }
 
-  public run() {
-    if (!process.stdin.isTTY) {
-      console.error('Harus dijalankan di terminal (TTY).');
-      process.exit(1);
-    }
-
-    process.stdout.write(Ansi.hide);
-    process.stdin.setRawMode(true);
-    process.stdin.resume();
-    process.stdin.setEncoding('utf8');
-    process.stdin.on('data', (k: string) => {
-      if (k === '\x03') return this.quit();
-      this.queue = this.queue
-        .then(() => this.current.onKey(k, this))
-        .catch((err) => process.stderr.write(`\n [onKey error] ${err?.message ?? err}\n`));
+  public async run(home: Screen): Promise<void> {
+    this.renderer = await createCliRenderer({ exitOnCtrlC: true });
+    this.renderer.on('resize', () => {
+      this.shell.scrollTop = this.shell.scrollHeight;
+      this.stack.at(-1)?.onShow?.();
     });
-    process.stdout.on('resize', () => this.render());
-    process.on('exit', () => process.stdout.write(Ansi.show));
+    await this.goto(home);
+  }
 
-    void this.refresh();
+  private async show(s: Screen): Promise<void> {
+    const old = this.shell;
+    this.shell = new ScrollBoxRenderable(this.renderer, {
+      flexDirection: 'column',
+      width: 50,
+      height: '100%',
+      stickyScroll: true,
+      stickyStart: 'bottom',
+      scrollbarOptions: { visible: false },
+    });
+    try {
+      await s.mount(this);
+    } catch (err) {
+      this.shell = old;
+      throw err;
+    }
+    old?.destroyRecursively();
+    this.renderer.root.add(this.shell);
+    s.onShow?.();
   }
 }
