@@ -34,7 +34,11 @@
     "packages/core": {
       "name": "@nekotun/core",
       "dependencies": {
+        "drizzle-orm": "^1.0.0-rc.6",
         "zod": "^4.6.7",
+      },
+      "devDependencies": {
+        "drizzle-kit": "^1.0.0-rc.6",
       },
     },
   },
