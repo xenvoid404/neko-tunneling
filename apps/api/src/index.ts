@@ -2,7 +2,7 @@ import { Elysia } from 'elysia';
 
 import { Config } from '#config';
 import { Logger } from '#lib/logger';
-import { LoggerMiddleware } from '#middleware';
+import { AuthMiddleware, LoggerMiddleware, RecoveryMiddleware } from '#middleware';
 import { DocsRouter } from '#modules/docs';
 import { UserRouter } from '#modules/user';
 import { Sqlite } from '#platform/sqlite';
@@ -15,6 +15,8 @@ const log = new Logger(cfg);
 const sqlite = new Sqlite(cfg);
 
 const loggerMdl = new LoggerMiddleware(log);
+const recoveryMdl = new RecoveryMiddleware(log);
+const authMdl = new AuthMiddleware(cfg, log);
 
 const docsRtr = new DocsRouter(cfg);
 const userRtr = new UserRouter();
@@ -22,7 +24,12 @@ const userRtr = new UserRouter();
 // =========================================
 // Setup Router Elysia Utama
 // =========================================
-const app = new Elysia({ name: 'main-router' }).use(loggerMdl.handle()).use(docsRtr.register().use(userRtr.register()));
+const app = new Elysia({ name: 'main-router' })
+  .use(loggerMdl.handle())
+  .use(recoveryMdl.handle())
+  .use(authMdl.handle())
+  .use(docsRtr.register())
+  .use(userRtr.register());
 
 log.info('Semua konstruktor berhasil dimuat');
 
