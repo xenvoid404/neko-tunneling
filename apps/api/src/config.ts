@@ -1,6 +1,7 @@
 import { z } from 'zod';
 
 const ConfigSchema = z.object({
+  APP_KEY: z.string().min(1),
   APP_DOMAIN: z.string().min(1),
   APP_PORT: z.coerce.number().int().positive().min(1).max(65535).default(3000),
   LOG_LEVEL: z.enum(['debug', 'info', 'warn', 'error']).default('debug'),
@@ -10,6 +11,7 @@ const ConfigSchema = z.object({
 type ConfigType = z.infer<typeof ConfigSchema>;
 
 export class Config implements ConfigType {
+  declare readonly APP_KEY: ConfigType['APP_KEY'];
   declare readonly APP_DOMAIN: ConfigType['APP_DOMAIN'];
   declare readonly APP_PORT: ConfigType['APP_PORT'];
   declare readonly LOG_LEVEL: ConfigType['LOG_LEVEL'];
