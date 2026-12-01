@@ -20,12 +20,12 @@
     "check:all": "bun check:core && bun check:api && bun check:install && bun check:tui",
     "build:install": "bun --cwd=apps/install build --compile --aot --target=bun-linux-x64 --format=esm --minify --sourcemap=none --trim src/index.ts --outfile=bin/install",
     "build:tui": "bun --cwd=apps/tui build --compile --aot --target=bun-linux-x64 --format=esm --minify --sourcemap=none --trim src/index.ts --outfile=bin/menu",
-    "dev:api": "cd apps/api && bun --env-file=.env run src/index.ts",
+    "dev:api": "bun --cwd=apps/api --env-file=.env run src/index.ts",
     "dev:install": "cd apps/install && bun run src/index.ts",
     "dev:tui": "bun run --cwd apps/tui src/index.ts",
     "start:tui": "cd apps/tui && bin/menu",
-    "db:generate": "bun --cwd packages/core drizzle-kit generate",
-    "db:migrate": "cat packages/core/drizzle/*/*.sql | sqlite3 packages/core/data/sqlite.db"
+    "db:generate": "bun --cwd apps/api drizzle-kit generate",
+    "db:migrate": "cat apps/api/drizzle/*/*.sql | sqlite3 apps/api/data/sqlite.db"
   },
   "devDependencies": {
     "@types/bun": "latest",

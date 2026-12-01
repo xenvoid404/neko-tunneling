@@ -20,7 +20,7 @@ export class DocsRouter {
             description: 'REST API internal untuk mengelola VPS Neko Tunneling.',
             version: '1.0.0',
           },
-          servers: [{ url: `http://${this.cfg.APP_URL}`, description: 'Production' }],
+          servers: [{ url: `http://${this.cfg.APP_DOMAIN}`, description: 'Production' }],
         },
         path: '/docs',
         scalar: {

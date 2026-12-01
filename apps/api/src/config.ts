@@ -1,19 +1,20 @@
 import { z } from 'zod';
 
-export const ConfigSchema = z.object({
-  APP_URL: z.string().min(1),
+const ConfigSchema = z.object({
+  APP_DOMAIN: z.string().min(1),
   APP_PORT: z.coerce.number().int().positive().min(1).max(65535).default(3000),
   LOG_LEVEL: z.enum(['debug', 'info', 'warn', 'error']).default('debug'),
   DB_URL: z.string().min(1),
 });
 
-export type ConfigType = z.infer<typeof ConfigSchema>;
+type ConfigType = z.infer<typeof ConfigSchema>;
 
-// eslint-disable-next-line @typescript-eslint/no-empty-object-type, @typescript-eslint/no-unsafe-declaration-merging
-export interface Config extends ConfigType {}
+export class Config implements ConfigType {
+  declare readonly APP_DOMAIN: ConfigType['APP_DOMAIN'];
+  declare readonly APP_PORT: ConfigType['APP_PORT'];
+  declare readonly LOG_LEVEL: ConfigType['LOG_LEVEL'];
+  declare readonly DB_URL: ConfigType['DB_URL'];
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
-export class Config {
   constructor(env: Record<string, string | undefined> = Bun.env) {
     const clean = Object.fromEntries(Object.entries(env).filter(([_, v]) => v !== undefined && v.trim() !== ''));
     const parsed = ConfigSchema.safeParse(clean);

@@ -6,8 +6,11 @@ export const users = sqliteTable('users', {
   username: text('username').unique().notNull(),
   password: text('password').notNull(),
   limitIp: integer('limit_ip', { mode: 'number' }).notNull(),
+  usedIp: integer('used_ip', { mode: 'number' }).default(0).notNull(),
   limitQuota: integer('limit_quota', { mode: 'number' }).notNull(),
+  usedQuota: integer('used_quota', { mode: 'number' }).default(0).notNull(),
   status: text('status', { enum: ['active', 'locked', 'deleted'] }),
+  lockedAt: integer('locked_at', { mode: 'timestamp' }),
   expiredAt: integer('expired_at', { mode: 'timestamp' }).notNull(),
   createdAt: integer('created_at', { mode: 'timestamp' })
     .$defaultFn(() => new Date())

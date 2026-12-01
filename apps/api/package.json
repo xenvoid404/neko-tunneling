@@ -6,7 +6,9 @@
   "imports": {
     "#lib/*": "./src/lib/*.ts",
     "#config": "./src/config.ts",
+    "#middleware": "./src/middleware/index.ts",
     "#modules/docs": "./src/modules/docs/index.ts",
+    "#modules/user": "./src/modules/user/index.ts",
     "#platform/sqlite": "./src/platform/sqlite/index.ts"
   },
   "dependencies": {
