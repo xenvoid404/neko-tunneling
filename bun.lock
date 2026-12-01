@@ -28,6 +28,7 @@
     "apps/tui": {
       "name": "@nekotun/tui",
       "dependencies": {
+        "@nekotun/core": "workspace:*",
         "@opentui/core": "^0.9.9",
       },
     },

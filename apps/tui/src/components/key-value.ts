@@ -14,14 +14,9 @@ export class KeyValue implements Component {
 
   constructor(private readonly renderer: CliRenderer) {}
 
-  public add(row: Row): this {
-    this.rows.push(row);
-    return this;
-  }
-
-  public build(): BoxRenderable {
+  public Build(): BoxRenderable {
     const col = new BoxRenderable(this.renderer, { flexDirection: 'column', width: '100%' });
-    this.rows.map((row) => {
+    this.rows.forEach((row) => {
       const cel = new BoxRenderable(this.renderer, { flexDirection: 'row', width: '100%' });
       cel.add(new TextRenderable(this.renderer, { paddingLeft: 1, width: 12, ...row.key }));
       cel.add(new TextRenderable(this.renderer, { content: ':' }));
@@ -30,5 +25,10 @@ export class KeyValue implements Component {
       col.add(cel);
     });
     return col;
+  }
+
+  public Row(row: Row): this {
+    this.rows.push(row);
+    return this;
   }
 }

@@ -5,16 +5,19 @@
   "type": "module",
   "imports": {
     "#components/*": "./src/components/*.ts",
-    "#lib/*": "./src/lib/*.ts",
     "#modules/home/*": "./src/modules/home/*.ts",
     "#modules/reboot/*": "./src/modules/reboot/*.ts",
     "#modules/service/*": "./src/modules/service/*.ts",
     "#modules/ssh/*": "./src/modules/ssh/*.ts",
-    "#types": "./src/types/index.ts",
-    "#utils/*": "./src/utils/*.ts",
+    "#modules/trojan/*": "./src/modules/trojan/*.ts",
+    "#modules/vless/*": "./src/modules/vless/*.ts",
+    "#modules/vmess/*": "./src/modules/vmess/*.ts",
+    "#app": "./src/app.ts",
+    "#types": "./src/types.ts",
     "#utils": "./src/utils.ts"
   },
   "dependencies": {
+    "@nekotun/core": "workspace:*",
     "@opentui/core": "^0.9.9"
   },
   "engines": {

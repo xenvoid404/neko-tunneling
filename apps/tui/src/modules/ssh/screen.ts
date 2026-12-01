@@ -1,64 +1,131 @@
-import type { BoxRenderable } from '@opentui/core';
+import { CreateRequestSchema } from '@nekotun/core/modules/ssh/dto';
+import { InputRenderableEvents, TextRenderable } from '@opentui/core';
 
-import { Background } from '#components/background';
+import type { App } from '#app';
 import { Box } from '#components/box';
+import { Input } from '#components/input';
+import { KeyValue } from '#components/key-value';
 import { Menu } from '#components/menu';
-import { Prompt } from '#components/prompt';
-import { Text } from '#components/text';
-import type { App } from '#lib/app';
 import type { Screen } from '#types';
-import { Color } from '#utils';
 
 export class SshScreen implements Screen {
-  private prompt!: Prompt;
+  private prompt!: Input;
 
-  public async mount(app: App): Promise<BoxRenderable> {
-    const renderer = app.renderer;
-    const shell = app.shell;
-
-    shell.add(
-      new Box(renderer)
-        .add(new Background(renderer).add(new Text(renderer, { content: 'SSH MENU', fg: Color.White })))
-        .build(),
-    );
-
-    shell.add(
-      new Box(renderer)
-        .add(
-          new Menu(renderer)
-            .columns(1)
-            .add(' 1', 'CREATE')
-            .add(' 2', 'TRIAL')
-            .add(' 3', 'RENEW')
-            .add(' 4', 'DELETE')
-            .add(' 6', 'RECOVERY')
-            .add(' 5', 'CEK AKUN')
-            .add(' 7', 'LIST AKUN'),
+  public View(app: App): void {
+    app.layout.add(new Box(app.renderer).Title('SSH MENU').Build());
+    app.layout.add(
+      new Box(app.renderer)
+        .Child(
+          new Menu(app.renderer)
+            .Cols(1)
+            .Item(' 1', 'CREATE')
+            .Item(' 2', 'TRIAL')
+            .Item(' 3', 'RENEW')
+            .Item(' 4', 'DELETE')
+            .Item(' 6', 'RECOVERY')
+            .Item(' 5', 'CEK AKUN')
+            .Item(' 7', 'LIST AKUN'),
         )
-        .separator()
-        .add(new Menu(renderer).columns(1).add(' 8', 'LOCK').add(' 9', 'UNLOCK'))
-        .separator()
-        .add(new Menu(renderer).columns(1).add('10', 'EDIT LIMIT IP').add('11', 'EDIT LIMIT IP ALL'))
-        .separator()
-        .add(new Menu(renderer).columns(1).add('12', 'KEMBALI').add(' x', 'KELUAR'))
-        .build(),
+        .Separator()
+        .Child(new Menu(app.renderer).Cols(1).Item(' 8', 'LOCK').Item(' 9', 'UNLOCK'))
+        .Separator()
+        .Child(new Menu(app.renderer).Cols(1).Item('10', 'EDIT LIMIT IP').Item('11', 'EDIT LIMIT IP ALL'))
+        .Separator()
+        .Child(new Menu(app.renderer).Cols(1).Item('12', 'KEMBALI').Item(' x', 'KELUAR'))
+        .Build(),
     );
 
-    this.prompt = new Prompt(renderer, 'Pilih Opsi [1-12 atau x]:', 3).onSubmit((v) => void this.onKey(app, v));
-    shell.add(this.prompt.build());
+    this.prompt = new Input(app.renderer, { maxLength: 2 });
+    this.prompt.input.on(InputRenderableEvents.ENTER, (value: string) => {
+      this.prompt.input.value = '';
+      void this.Update(app, value.trim().toLowerCase());
+    });
 
-    return shell;
+    app.layout.add(
+      new Box(app.renderer, { border: false, borderColor: '', paddingTop: 1, paddingLeft: 2, paddingRight: 2 })
+        .Child(new TextRenderable(app.renderer, { content: 'Pilih Opsi [1-12 atau x]:' }))
+        .Child(this.prompt)
+        .Build(),
+    );
   }
 
-  public onShow(): void {
-    this.prompt.focus();
-  }
-  public async onKey(app: App, choice: string): Promise<void> {
-    switch (choice) {
+  public async Update(app: App, value: string): Promise<void> {
+    switch (value) {
+      case '1':
+        return app.goto(new SshCreateScreen());
       case '12':
         return app.back();
       case 'x':
         return app.quit();
     }
+  }
+
+  public OnShow(): void {
+    this.prompt.input.focus();
+  }
+}
+
+interface CreateStep {
+  key: keyof typeof CreateRequestSchema.shape;
+  label: string;
+  hint: string;
+  max: number;
+}
+
+export class SshCreateScreen implements Screen {
+  private prompt!: Input;
+  private index = 0;
+  private values: Partial<Record<CreateStep['key'], string>> = {};
+  private readonly steps: CreateStep[] = [
+    { key: 'username', label: 'Username', hint: 'min 3, max 20, hanya huruf kecil dan angka', max: 20 },
+    { key: 'password', label: 'Password', hint: 'min 3, max 20, hanya huruf kecil dan angka', max: 20 },
+    { key: 'limitIp', label: 'Limit IP', hint: 'hanya angka, 0 untuk unlimited', max: 2 },
+    { key: 'expired', label: 'Expired', hint: 'hanya angka, min 1 hari', max: 3 },
+  ];
+
+  public View(app: App): void {
+    const step = this.steps[this.index]!;
+
+    app.layout.add(new Box(app.renderer).Title('CREATE AKUN SSH').Build());
+
+    const kv = new KeyValue(app.renderer);
+    this.steps.slice(0, this.index + 1).forEach((s) => {
+      kv.Row({ key: { content: s.label, width: 10 }, value: { content: this.values[s.key] ?? s.hint } });
+    });
+    app.layout.add(new Box(app.renderer).Child(kv).Build());
+
+    this.prompt = new Input(app.renderer, { maxLength: step.max });
+    this.prompt.input.on(InputRenderableEvents.ENTER, (value: string) => {
+      this.prompt.input.value = '';
+      void this.Update(app, value.trim().toLowerCase());
+    });
+
+    app.layout.add(
+      new Box(app.renderer, { border: false, borderColor: '', paddingTop: 1, paddingLeft: 2, paddingRight: 2 })
+        .Child(new TextRenderable(app.renderer, { content: `${step.label}:` }))
+        .Child(this.prompt)
+        .Build(),
+    );
+  }
+
+  public async Update(app: App, value: string): Promise<void> {
+    if (value === '') return app.back();
+
+    const step = this.steps[this.index]!;
+    if (!CreateRequestSchema.shape[step.key].safeParse(value).success) {
+      this.prompt.input.value = '';
+      return;
+    }
+
+    this.values[step.key] = value;
+    this.index++;
+    if (this.index < this.steps.length) return app.refresh();
+
+    CreateRequestSchema.parse(this.values);
+    return app.back();
+  }
+
+  public OnShow(): void {
+    this.prompt.input.focus();
   }
 }

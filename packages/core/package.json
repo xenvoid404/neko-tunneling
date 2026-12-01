@@ -6,6 +6,13 @@
   "imports": {
     "#config": "./src/config.ts"
   },
+  "exports": {
+    "./modules/ssh/*": {
+      "types": "./src/modules/ssh/*.ts",
+      "bun": "./src/modules/ssh/*.ts",
+      "default": "./src/modules/ssh/*.ts"
+    }
+  },
   "dependencies": {
     "drizzle-orm": "^1.0.0-rc.6",
     "zod": "^4.6.7"

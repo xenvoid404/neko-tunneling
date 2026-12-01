@@ -16,17 +16,8 @@ export class Menu implements Component {
     this.opts = { flexDirection: 'row', width: '100%', ...opts };
   }
 
-  public columns(c: number): this {
-    this.cols = c;
-    return this;
-  }
-  public add(key: string, label: string): this {
-    this.items.push({ key, label });
-    return this;
-  }
-
-  public build(): BoxRenderable {
-    const box = new BoxRenderable(this.renderer, this.opts);
+  public Build(): BoxRenderable {
+    const root = new BoxRenderable(this.renderer, this.opts);
     const per = Math.ceil(this.items.length / this.cols);
 
     for (let c = 0; c < this.cols; c++) {
@@ -36,9 +27,18 @@ export class Menu implements Component {
         const bullet = fg(Color.Orange)('⋈');
         col.add(new TextRenderable(this.renderer, { content: t`${key} ${bullet} ${item.label}` }));
       }
-      box.add(col);
+      root.add(col);
     }
 
-    return box;
+    return root;
+  }
+
+  public Cols(c: number): this {
+    this.cols = c;
+    return this;
+  }
+  public Item(key: string, label: string): this {
+    this.items.push({ key, label });
+    return this;
   }
 }
