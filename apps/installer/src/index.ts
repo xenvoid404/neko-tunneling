@@ -1,5 +1,6 @@
 import fsp from 'node:fs/promises';
 
+import badVpnBin from '#assets/bin/badvpn' with { type: 'file' };
 import slowDnsBin from '#assets/bin/slowdns' with { type: 'file' };
 import websocketBin from '#assets/bin/websocket' with { type: 'file' };
 import wgcfBin from '#assets/bin/wgcf' with { type: 'file' };
@@ -12,6 +13,7 @@ import issueNet from '#assets/config/issue.net' with { type: 'text' };
 import openvpnConf from '#assets/config/openvpn.conf' with { type: 'text' };
 import warpConf from '#assets/config/warp.conf' with { type: 'text' };
 import websocketYml from '#assets/config/websocket.yml' with { type: 'text' };
+import badVpnSvc from '#assets/systemd/badvpn.service' with { type: 'text' };
 import slowDnsSvc from '#assets/systemd/slowdns.service' with { type: 'text' };
 import websocketSvc from '#assets/systemd/websocket.service' with { type: 'text' };
 import wireproxySvc from '#assets/systemd/wireproxy.service' with { type: 'text' };
@@ -454,6 +456,21 @@ class OvpnInstaller implements Step {
   }
 }
 
+class BadvpnInstaller implements Step {
+  public async run(): Promise<void> {
+    Logger.info('Instalasi badvpn');
+
+    await Systemctl.stop('badvpn');
+    await Systemctl.killPorts([36712]);
+
+    await Bun.write('/usr/local/sbin/badvpn', Bun.file(badVpnBin));
+    await fsp.chmod('/usr/local/sbin/badvpn', 0o755);
+    await Bun.write('/etc/systemd/system/badvpn.service', badVpnSvc);
+
+    if (!(await Systemctl.start('badvpn'))) Logger.die('Badvpn gagal dijalankan.');
+  }
+}
+
 class Installer {
   constructor() {
     Bun.$.env({ ...process.env, DEBIAN_FRONTEND: 'noninteractive' });
@@ -471,7 +488,8 @@ class Installer {
       // new WebsocketInstaller(),
       // new WireproxyInstaller(),
       // new XrayInstaller(),
-      new OvpnInstaller(),
+      // new OvpnInstaller(),
+      new BadvpnInstaller(),
     ];
 
     for (const step of steps) await step.run();
