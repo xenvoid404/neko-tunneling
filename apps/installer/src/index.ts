@@ -3,6 +3,8 @@ import fsp from 'node:fs/promises';
 class Config {
   public static readonly minOsVersion: Record<string, number> = { debian: 12, ubuntu: 24 };
   public static readonly repoUrl = 'https://cdn.nekopay.web.id';
+  public static readonly swapTargetMb = 2048;
+  public static readonly swapToleranceMb = 16;
 }
 
 class Color {
@@ -127,13 +129,35 @@ class BaseSetup implements Step {
   }
 }
 
+class SwapManager implements Step {
+  public async run(): Promise<void> {
+    Logger.info('Konfigurasi swap memori');
+    const meminfo = await Bun.file('/proc/meminfo').text();
+    const currentMb = Math.floor(Number(meminfo.match(/^SwapTotal:\s+(\d+)/m)?.[1] ?? 0) / 1024);
+    const deficitMb = Config.swapTargetMb - currentMb;
+    if (deficitMb > Config.swapToleranceMb) await this.createSwapFile(deficitMb);
+    Logger.ok('Swap memori berhasil diatur.');
+  }
+
+  private async createSwapFile(sizeMb: number): Promise<void> {
+    let file = '/swapfile';
+    for (let i = 2; await Bun.file(file).exists(); i++) file = `/swapfile${i}`;
+
+    await Bun.$`dd if=/dev/zero of=${file} bs=1M count=${sizeMb}`;
+    await fsp.chmod(file, 0o600);
+    await Bun.$`mkswap ${file}`;
+    await Bun.$`swapon ${file}`;
+    await FileClient.ensureLine('/etc/fstab', `${file} none swap sw 0 0`);
+  }
+}
+
 class Installer {
   constructor() {
     Bun.$.env({ ...process.env, DEBIAN_FRONTEND: 'noninteractive' });
   }
 
   public async run(): Promise<void> {
-    const steps: Step[] = [new Preflight(), new BaseSetup()];
+    const steps: Step[] = [new Preflight(), new BaseSetup(), new SwapManager()];
 
     for (const step of steps) await step.run();
   }
