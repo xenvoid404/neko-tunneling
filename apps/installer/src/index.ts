@@ -12,6 +12,8 @@ import envConf from '#assets/config/env.conf' with { type: 'text' };
 import haproxyConf from '#assets/config/haproxy.cfg' with { type: 'text' };
 import issueNet from '#assets/config/issue.net' with { type: 'text' };
 import openvpnConf from '#assets/config/openvpn.conf' with { type: 'text' };
+import rulesV4 from '#assets/config/rules.v4' with { type: 'text' };
+import rulesV6 from '#assets/config/rules.v6' with { type: 'text' };
 import warpConf from '#assets/config/warp.conf' with { type: 'text' };
 import websocketYml from '#assets/config/websocket.yml' with { type: 'text' };
 import badVpnSvc from '#assets/systemd/badvpn.service' with { type: 'text' };
@@ -480,7 +482,7 @@ class HaproxyInstaller implements Step {
 
     await Bun.$`apt install -yq haproxy`;
     await Systemctl.stop('haproxy');
-    await Systemctl.killPorts([80, 443, 444]);
+    await Systemctl.killPorts([80, 8080, 443, 444, 8443]);
 
     await FileClient.resetDir(this.dir);
     await Bun.write(this.confPath, haproxyConf);
@@ -504,6 +506,16 @@ class HaproxyInstaller implements Step {
   }
 }
 
+class IptablesInstaller implements Step {
+  public async run(): Promise<void> {
+    Logger.info('Instalasi iptables');
+    await Bun.$`apt install -yq iptables iptables-persistent`.nothrow();
+    await Bun.write('/etc/iptables/rules.v4', rulesV4);
+    await Bun.write('/etc/iptables/rules.v6', rulesV6);
+    if (!(await Systemctl.start('netfilter-persistent'))) Logger.die('Rules iptables gagal diterapkan.');
+  }
+}
+
 class Installer {
   constructor() {
     Bun.$.env({ ...process.env, DEBIAN_FRONTEND: 'noninteractive' });
@@ -521,9 +533,10 @@ class Installer {
       // new WebsocketInstaller(),
       // new WireproxyInstaller(),
       // new XrayInstaller(),
-      new OvpnInstaller(),
+      // new OvpnInstaller(),
       // new BadvpnInstaller(),
       new HaproxyInstaller(),
+      new IptablesInstaller(),
     ];
 
     for (const step of steps) await step.run();
