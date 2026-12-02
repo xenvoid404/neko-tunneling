@@ -9,6 +9,7 @@ import sysctlNekotun from '#assets/config/99-nekotun.conf' with { type: 'text' }
 import dropbearConf from '#assets/config/dropbear' with { type: 'text' };
 import envConf from '#assets/config/env.conf' with { type: 'text' };
 import issueNet from '#assets/config/issue.net' with { type: 'text' };
+import openvpnConf from '#assets/config/openvpn.conf' with { type: 'text' };
 import warpConf from '#assets/config/warp.conf' with { type: 'text' };
 import websocketYml from '#assets/config/websocket.yml' with { type: 'text' };
 import slowDnsSvc from '#assets/systemd/slowdns.service' with { type: 'text' };
@@ -27,33 +28,18 @@ import xrayStatsConf from '#assets/xray/008-stats.json' with { type: 'text' };
 import xrayGeoip from '#assets/xray/geoip.dat' with { type: 'file' };
 import xrayGeosite from '#assets/xray/geosite.dat' with { type: 'file' };
 
-class Config {
-  public static readonly minOsVersion: Record<string, number> = { debian: 12, ubuntu: 24 };
-  public static readonly repoUrl = 'https://cdn.nekopay.web.id';
-  public static readonly swapTargetMb = 2048;
-  public static readonly swapToleranceMb = 16;
-}
-
-class Color {
-  public static readonly Reset = '\x1b[0m';
-  public static readonly Red = '#ff0000';
-  public static readonly Green = '#00ff00';
-  public static readonly Blue = '#0087ff';
-  public static readonly Yellow = '#ffff00';
-}
-
 class Logger {
   public static ok(msg: string): void {
-    console.log(`${this.tag('OK', Color.Green)} ${msg}`);
+    console.log(`${this.tag('OK', '#00ff00')} ${msg}`);
   }
   public static info(msg: string): void {
-    console.log(`${this.tag('INFO', Color.Blue)} ${msg}`);
+    console.log(`${this.tag('INFO', '#0087ff')} ${msg}`);
   }
   public static warn(msg: string): void {
-    console.warn(`${this.tag('WARN', Color.Yellow)} ${msg}`);
+    console.warn(`${this.tag('WARN', '#ffff00')} ${msg}`);
   }
   public static err(msg: string): void {
-    console.error(`${this.tag('ERR', Color.Red)} ${msg}`);
+    console.error(`${this.tag('ERR', '#ff0000')} ${msg}`);
   }
   public static die(msg: string): never {
     this.err(msg);
@@ -61,7 +47,7 @@ class Logger {
   }
 
   private static tag(label: string, color: string): string {
-    return `${Bun.color(color, 'ansi')}[${label}]${Color.Reset}`;
+    return `${Bun.color(color, 'ansi')}[${label}]\x1b[0m`;
   }
 }
 
@@ -82,12 +68,10 @@ class Systemctl {
   public static async stop(svc: string): Promise<void> {
     await Bun.$`systemctl disable --now ${svc}`.nothrow();
   }
-
   public static async enable(svc: string): Promise<void> {
     await Bun.$`systemctl daemon-reload`;
     await Bun.$`systemctl enable ${svc}`.nothrow();
   }
-
   public static async start(svc: string): Promise<boolean> {
     await this.enable(svc);
     await Bun.$`systemctl restart ${svc}`.nothrow();
@@ -101,7 +85,6 @@ class Systemctl {
     await Bun.$`journalctl -u ${svc} -n 15 --no-pager`.nothrow();
     return false;
   }
-
   public static async killPorts(ports: number[]): Promise<void> {
     const out = await Bun.$`ss -tulnpH`.nothrow().text();
 
@@ -126,6 +109,8 @@ interface Step {
 }
 
 class Preflight implements Step {
+  private readonly minOsVersion: Record<string, number> = { debian: 12, ubuntu: 24 };
+
   public async run(): Promise<void> {
     this.checkRoot();
     this.checkArch();
@@ -165,7 +150,7 @@ class Preflight implements Step {
     const id = vars.ID ?? '';
     const version = vars.VERSION_ID ?? '';
 
-    const min = Config.minOsVersion[id];
+    const min = this.minOsVersion[id];
     if (min === undefined) Logger.die(`OS tidak didukung: ${id}`);
     else if ((parseInt(version, 10) || 0) < min) Logger.die(`Butuh ${id} ${min}+, ini ${version}.`);
 
@@ -185,7 +170,7 @@ class Preflight implements Step {
   }
 
   private isOnline(): Promise<boolean> {
-    return fetch(Config.repoUrl, { method: 'HEAD', signal: AbortSignal.timeout(5000) }).then(
+    return fetch('https://google.com', { method: 'HEAD', signal: AbortSignal.timeout(5000) }).then(
       () => true,
       () => false,
     );
@@ -204,12 +189,15 @@ class BaseSetup implements Step {
 }
 
 class SwapManager implements Step {
+  private readonly swapTargetMb = 2048;
+  private readonly swapToleranceMb = 16;
+
   public async run(): Promise<void> {
     Logger.info('Konfigurasi swap memori');
     const meminfo = await Bun.file('/proc/meminfo').text();
     const currentMb = Math.floor(Number(meminfo.match(/^SwapTotal:\s+(\d+)/m)?.[1] ?? 0) / 1024);
-    const deficitMb = Config.swapTargetMb - currentMb;
-    if (deficitMb > Config.swapToleranceMb) await this.createSwapFile(deficitMb);
+    const deficitMb = this.swapTargetMb - currentMb;
+    if (deficitMb > this.swapToleranceMb) await this.createSwapFile(deficitMb);
     Logger.ok('Swap memori berhasil diatur.');
   }
 
@@ -275,23 +263,23 @@ class DropbearInstaller implements Step {
 }
 
 class SlowDnsInstaller implements Step {
+  private readonly dir = '/etc/slowdns';
+  private readonly keyPath = `${this.dir}/server.key`;
+  private readonly pubPath = `${this.dir}/server.pub`;
+
   public async run(): Promise<void> {
     Logger.info('Instalasi SlowDns');
 
-    const dir = '/etc/slowdns';
-    const keyPath = `${dir}/server.key`;
-    const pubPath = `${dir}/server.pub`;
-
     await Systemctl.stop('slowdns');
     await Systemctl.killPorts([5300]);
-    await FileClient.resetDir(dir);
+    await FileClient.resetDir(this.dir);
 
     await Bun.write('/usr/local/sbin/slowdns', Bun.file(slowDnsBin));
     await fsp.chmod('/usr/local/sbin/slowdns', 0o755);
     await Bun.write('/etc/systemd/system/slowdns.service', slowDnsSvc);
 
-    await Bun.$`/usr/local/sbin/slowdns -gen-key -privkey-file ${keyPath} -pubkey-file ${pubPath}`;
-    await fsp.chmod(keyPath, 0o600);
+    await Bun.$`/usr/local/sbin/slowdns -gen-key -privkey-file ${this.keyPath} -pubkey-file ${this.pubPath}`;
+    await fsp.chmod(this.keyPath, 0o600);
 
     if (!(await Systemctl.start('slowdns'))) Logger.die('SlowDns gagal dijalankan.');
   }
@@ -314,62 +302,63 @@ class WebsocketInstaller implements Step {
 }
 
 class WireproxyInstaller implements Step {
+  private readonly dir = '/etc/wireproxy';
+  private readonly confPath = `${this.dir}/warp.conf`;
+  private readonly retries = 3;
+
   public async run(): Promise<void> {
     Logger.info('Instalasi WARP (wireproxy)');
 
-    const dir = '/etc/wireproxy';
-    const confPath = `${dir}/warp.conf`;
-
     await Systemctl.stop('wireproxy');
     await Systemctl.killPorts([40000]);
-    await FileClient.resetDir(dir);
+    await FileClient.resetDir(this.dir);
 
     await Bun.write('/usr/local/bin/wgcf', Bun.file(wgcfBin));
     await fsp.chmod('/usr/local/bin/wgcf', 0o755);
     await Bun.write('/usr/local/sbin/wireproxy', Bun.file(wireproxyBin));
     await fsp.chmod('/usr/local/sbin/wireproxy', 0o755);
-    await Bun.write(confPath, warpConf);
+    await Bun.write(this.confPath, warpConf);
     await Bun.write('/etc/systemd/system/wireproxy.service', wireproxySvc);
 
-    const profile = await this.registerAndGenerate(dir);
-    await this.renderConf(confPath, profile);
+    const profile = await this.registerAndGenerate();
+    await this.renderConf(profile);
   }
 
-  private async registerAndGenerate(dir: string): Promise<string> {
+  private async registerAndGenerate(): Promise<string> {
     let registered = false;
-    for (let attempt = 1; attempt <= 3 && !registered; attempt++) {
+    for (let attempt = 1; attempt <= this.retries && !registered; attempt++) {
       registered =
-        (await Bun.$`wgcf register --accept-tos --config wgcf-account.toml`.cwd(dir).nothrow()).exitCode === 0;
+        (await Bun.$`wgcf register --accept-tos --config wgcf-account.toml`.cwd(this.dir).nothrow()).exitCode === 0;
       if (!registered) {
-        Logger.warn(`Gagal registrasi WARP (${attempt}/3). Retry 3 detik...`);
+        Logger.warn(`Gagal registrasi WARP (${attempt}/${this.retries}). Retry 3 detik...`);
         await Bun.sleep(3000);
       }
     }
 
     if (!registered) return '';
 
-    await Bun.$`wgcf generate --config wgcf-account.toml --profile wgcf-profile.conf`.cwd(dir).nothrow();
-    const file = Bun.file(`${dir}/wgcf-profile.conf`);
+    await Bun.$`wgcf generate --config wgcf-account.toml --profile wgcf-profile.conf`.cwd(this.dir).nothrow();
+    const file = Bun.file(`${this.dir}/wgcf-profile.conf`);
     return (await file.exists()) ? await file.text() : '';
   }
 
-  private async renderConf(confPath: string, profile: string): Promise<void> {
+  private async renderConf(profile: string): Promise<void> {
     const field = (key: string): string => profile.match(new RegExp(`^${key}\\s*=\\s*(.+)$`, 'm'))?.[1]?.trim() ?? '';
     const privateKey = field('PrivateKey');
     const publicKey = field('PublicKey');
     const endpoint = field('Endpoint');
     const ready = Boolean(privateKey && publicKey && endpoint);
 
-    const conf = (await Bun.file(confPath).text())
+    const conf = (await Bun.file(this.confPath).text())
       .replaceAll('__PRIVATE_KEY__', ready ? privateKey : 'ISI_MANUAL_PRIVATE_KEY_DISINI')
       .replaceAll('__PUBLIC_KEY__', ready ? publicKey : 'ISI_MANUAL_PUBLIC_KEY_DISINI')
       .replaceAll('__ENDPOINT__', ready ? endpoint : 'engage.cloudflareclient.com:2408');
-    await Bun.write(confPath, conf);
+    await Bun.write(this.confPath, conf);
 
     if (!ready) {
       await Systemctl.enable('wireproxy');
       Logger.warn('File WARP terpasang, tetapi kredensial kosong.');
-      Logger.warn(`Isi manual di ${confPath} lalu: systemctl restart wireproxy`);
+      Logger.warn(`Isi manual di ${this.confPath} lalu: systemctl restart wireproxy`);
       return;
     }
 
@@ -378,36 +367,90 @@ class WireproxyInstaller implements Step {
 }
 
 class XrayInstaller implements Step {
+  private readonly confDir = '/etc/xray/conf.d';
+  private readonly assetDir = '/usr/local/share/xray';
+  private readonly logDir = '/var/log/xray';
+
   public async run(): Promise<void> {
     Logger.info('Instalasi xray');
-
-    const confDir = '/etc/xray/conf.d';
 
     await Systemctl.stop('xray');
     await Systemctl.killPorts([62789, 10001, 10011, 10021, 10002, 10012, 10022, 10003, 10013, 10023]);
 
-    await FileClient.resetDir(confDir);
-    await FileClient.resetDir('/usr/local/share/xray');
-    await FileClient.resetDir('/var/log/xray');
+    await FileClient.resetDir(this.confDir);
+    await FileClient.resetDir(this.assetDir);
+    await FileClient.resetDir(this.logDir);
 
-    await Bun.write(`${confDir}/000-log.json`, xrayLogConf);
-    await Bun.write(`${confDir}/001-api.json`, xrayApiConf);
-    await Bun.write(`${confDir}/002-vmess.json`, xrayVmessConf.replaceAll('__UUID__', Bun.randomUUIDv7()));
-    await Bun.write(`${confDir}/003-vless.json`, xrayVlessConf.replaceAll('__UUID__', Bun.randomUUIDv7()));
-    await Bun.write(`${confDir}/004-trojan.json`, xrayTrojanConf.replaceAll('__UUID__', Bun.randomUUIDv7()));
-    await Bun.write(`${confDir}/005-outbounds.json`, xrayOutboundsConf);
-    await Bun.write(`${confDir}/006-policy.json`, xrayPolicyConf);
-    await Bun.write(`${confDir}/007-routing.json`, xrayRoutingConf);
-    await Bun.write(`${confDir}/008-stats.json`, xrayStatsConf);
+    await Bun.write(`${this.confDir}/000-log.json`, xrayLogConf);
+    await Bun.write(`${this.confDir}/001-api.json`, xrayApiConf);
+    await Bun.write(`${this.confDir}/002-vmess.json`, xrayVmessConf.replaceAll('__UUID__', Bun.randomUUIDv7()));
+    await Bun.write(`${this.confDir}/003-vless.json`, xrayVlessConf.replaceAll('__UUID__', Bun.randomUUIDv7()));
+    await Bun.write(`${this.confDir}/004-trojan.json`, xrayTrojanConf.replaceAll('__UUID__', Bun.randomUUIDv7()));
+    await Bun.write(`${this.confDir}/005-outbounds.json`, xrayOutboundsConf);
+    await Bun.write(`${this.confDir}/006-policy.json`, xrayPolicyConf);
+    await Bun.write(`${this.confDir}/007-routing.json`, xrayRoutingConf);
+    await Bun.write(`${this.confDir}/008-stats.json`, xrayStatsConf);
 
-    await Bun.write('/usr/local/share/xray/geoip.dat', Bun.file(xrayGeoip));
-    await Bun.write('/usr/local/share/xray/geosite.dat', Bun.file(xrayGeosite));
+    await Bun.write(`${this.assetDir}/geoip.dat`, Bun.file(xrayGeoip));
+    await Bun.write(`${this.assetDir}/geosite.dat`, Bun.file(xrayGeosite));
 
     await Bun.write('/usr/local/sbin/xray', Bun.file(xrayBin));
     await fsp.chmod('/usr/local/sbin/xray', 0o755);
     await Bun.write('/etc/systemd/system/xray.service', xraySvc);
 
     if (!(await Systemctl.start('xray'))) Logger.die('Xray gagal dijalankan.');
+  }
+}
+
+class OvpnInstaller implements Step {
+  private readonly dir = '/etc/openvpn/server';
+  private readonly instances = [
+    { name: 'tcp', proto: 'tcp', port: 1194, subnet: '10.8.0.0' },
+    { name: 'udp', proto: 'udp', port: 25000, subnet: '20.8.0.0' },
+  ];
+
+  public async run(): Promise<void> {
+    Logger.info('Instalasi OpenVPN');
+
+    await Bun.$`apt install -yq openvpn`.nothrow();
+    for (const { name } of this.instances) await Systemctl.stop(`openvpn-server@${name}`);
+    await Systemctl.killPorts([1194, 25000]);
+
+    await this.generatePki();
+    const plugin = await this.findPamPlugin();
+    for (const { name, proto, port, subnet } of this.instances) {
+      const conf = openvpnConf
+        .replaceAll('__PORT__', String(port))
+        .replaceAll('__PROTO__', proto)
+        .replaceAll('__SUBNET__', subnet)
+        .replaceAll('__PLUGIN__', plugin);
+      await Bun.write(`${this.dir}/${name}.conf`, conf);
+
+      if (!(await Systemctl.start(`openvpn-server@${name}`))) Logger.die(`OpenVPN ${name} gagal dijalankan.`);
+    }
+  }
+
+  private async generatePki(): Promise<void> {
+    await Bun.write(`${this.dir}/server.ext`, 'extendedKeyUsage=serverAuth\n');
+
+    const caSubj = '/C=US/ST=Dragon/L=Butterfly/O=ShadowBan/CN=Nekotun-CA';
+    const srvSubj = '/C=US/ST=Dragon/L=Butterfly/O=ShadowBan/CN=Nekotun-Server';
+
+    await Bun.$`openssl req -x509 -newkey rsa:2048 -nodes -days 3650 -keyout ${this.dir}/ca.key -out ${this.dir}/ca.crt -subj ${caSubj}`.nothrow();
+    await Bun.$`openssl req -newkey rsa:2048 -nodes -keyout ${this.dir}/server.key -out ${this.dir}/server.csr -subj ${srvSubj}`.nothrow();
+    await Bun.$`openssl x509 -req -in ${this.dir}/server.csr -CA ${this.dir}/ca.crt -CAkey ${this.dir}/ca.key -CAcreateserial -out ${this.dir}/server.crt -days 3650 -extfile ${this.dir}/server.ext`.nothrow();
+    await Bun.$`openssl dhparam -out ${this.dir}/dh.pem 2048`.nothrow();
+    await Bun.$`openvpn --genkey secret ${this.dir}/tls-crypt.key`.nothrow();
+
+    for (const key of ['ca.key', 'server.key', 'tls-crypt.key']) await fsp.chmod(`${this.dir}/${key}`, 0o600);
+    for (const tmp of ['server.csr', 'server.ext', 'ca.srl']) await fsp.rm(`${this.dir}/${tmp}`, { force: true });
+  }
+  private async findPamPlugin(): Promise<string> {
+    const files = await Bun.$`dpkg -L openvpn`.text();
+    const path = files.split('\n').find((file) => file.endsWith('openvpn-plugin-auth-pam.so'));
+
+    if (path) return path;
+    return Logger.die('Plugin PAM OpenVPN tidak ditemukan.');
   }
 }
 
@@ -425,9 +468,10 @@ class Installer {
       // new EnvSetup(),
       // new DropbearInstaller(),
       // new SlowDnsInstaller(),
-      new WebsocketInstaller(),
-      new WireproxyInstaller(),
-      new XrayInstaller(),
+      // new WebsocketInstaller(),
+      // new WireproxyInstaller(),
+      // new XrayInstaller(),
+      new OvpnInstaller(),
     ];
 
     for (const step of steps) await step.run();
