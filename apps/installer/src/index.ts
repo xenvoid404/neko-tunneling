@@ -2,13 +2,17 @@ import fsp from 'node:fs/promises';
 
 import slowDnsBin from '#assets/bin/slowdns' with { type: 'file' };
 import websocketBin from '#assets/bin/websocket' with { type: 'file' };
+import wgcfBin from '#assets/bin/wgcf' with { type: 'file' };
+import wireproxyBin from '#assets/bin/wireproxy' with { type: 'file' };
 import sysctlNekotun from '#assets/config/99-nekotun.conf' with { type: 'text' };
 import dropbearConf from '#assets/config/dropbear' with { type: 'text' };
 import envConf from '#assets/config/env.conf' with { type: 'text' };
 import issueNet from '#assets/config/issue.net' with { type: 'text' };
+import warpConf from '#assets/config/warp.conf' with { type: 'text' };
 import websocketYml from '#assets/config/websocket.yml' with { type: 'text' };
 import slowDnsSvc from '#assets/systemd/slowdns.service' with { type: 'text' };
 import websocketSvc from '#assets/systemd/websocket.service' with { type: 'text' };
+import wireproxySvc from '#assets/systemd/wireproxy.service' with { type: 'text' };
 
 class Config {
   public static readonly minOsVersion: Record<string, number> = { debian: 12, ubuntu: 24 };
@@ -296,6 +300,70 @@ class WebsocketInstaller implements Step {
   }
 }
 
+class WireproxyInstaller implements Step {
+  public async run(): Promise<void> {
+    Logger.info('Instalasi WARP (wireproxy)');
+
+    const dir = '/etc/wireproxy';
+    const confPath = `${dir}/warp.conf`;
+
+    await Systemctl.stop('wireproxy');
+    await Systemctl.killPorts([40000]);
+    await FileClient.resetDir(dir);
+
+    await Bun.write('/usr/local/bin/wgcf', wgcfBin);
+    await fsp.chmod('/usr/local/bin/wgcf', 0o755);
+    await Bun.write('/usr/local/sbin/wireproxy', wireproxyBin);
+    await fsp.chmod('/usr/local/sbin/wireproxy', 0o755);
+    await Bun.write(confPath, warpConf);
+    await Bun.write('/etc/systemd/system/wireproxy.service', wireproxySvc);
+
+    const profile = await this.registerAndGenerate(dir);
+    await this.renderConf(confPath, profile);
+  }
+
+  private async registerAndGenerate(dir: string): Promise<string> {
+    let registered = false;
+    for (let attempt = 1; attempt <= 3 && !registered; attempt++) {
+      registered =
+        (await Bun.$`wgcf register --accept-tos --config wgcf-account.toml`.cwd(dir).nothrow()).exitCode === 0;
+      if (!registered) {
+        Logger.warn(`Gagal registrasi WARP (${attempt}/3). Retry 3 detik...`);
+        await Bun.sleep(3000);
+      }
+    }
+
+    if (!registered) return '';
+
+    await Bun.$`wgcf generate --config wgcf-account.toml --profile wgcf-profile.conf`.cwd(dir).nothrow();
+    const file = Bun.file(`${dir}/wgcf-profile.conf`);
+    return (await file.exists()) ? await file.text() : '';
+  }
+
+  private async renderConf(confPath: string, profile: string): Promise<void> {
+    const field = (key: string): string => profile.match(new RegExp(`^${key}\\s*=\\s*(.+)$`, 'm'))?.[1]?.trim() ?? '';
+    const privateKey = field('PrivateKey');
+    const publicKey = field('PublicKey');
+    const endpoint = field('Endpoint');
+    const ready = Boolean(privateKey && publicKey && endpoint);
+
+    const conf = (await Bun.file(confPath).text())
+      .replaceAll('__PRIVATE_KEY__', ready ? privateKey : 'ISI_MANUAL_PRIVATE_KEY_DISINI')
+      .replaceAll('__PUBLIC_KEY__', ready ? publicKey : 'ISI_MANUAL_PUBLIC_KEY_DISINI')
+      .replaceAll('__ENDPOINT__', ready ? endpoint : 'engage.cloudflareclient.com:2408');
+    await Bun.write(confPath, conf);
+
+    if (!ready) {
+      await Systemctl.enable('wireproxy');
+      Logger.warn('File WARP terpasang, tetapi kredensial kosong.');
+      Logger.warn(`Isi manual di ${confPath} lalu: systemctl restart wireproxy`);
+      return;
+    }
+
+    await Systemctl.start('wireproxy');
+  }
+}
+
 class Installer {
   constructor() {
     Bun.$.env({ ...process.env, DEBIAN_FRONTEND: 'noninteractive' });
@@ -311,6 +379,7 @@ class Installer {
       new DropbearInstaller(),
       new SlowDnsInstaller(),
       new WebsocketInstaller(),
+      new WireproxyInstaller(),
     ];
 
     for (const step of steps) await step.run();
