@@ -1,8 +1,11 @@
 import fsp from 'node:fs/promises';
 
+import slowDnsBin from '#assets/bin/slowdns' with { type: 'file' };
 import sysctlNekotun from '#assets/config/99-nekotun.conf' with { type: 'text' };
 import dropbearConf from '#assets/config/dropbear' with { type: 'text' };
+import envConf from '#assets/config/env.conf' with { type: 'text' };
 import issueNet from '#assets/config/issue.net' with { type: 'text' };
+import slowDnsSvc from '#assets/systemd/slowdns.service' with { type: 'text' };
 
 class Config {
   public static readonly minOsVersion: Record<string, number> = { debian: 12, ubuntu: 24 };
@@ -213,6 +216,26 @@ class SysctlSetup implements Step {
   }
 }
 
+class EnvSetup implements Step {
+  public async run(): Promise<void> {
+    Logger.info('Setup environment');
+
+    await FileClient.resetDir('/etc/nekotun');
+    const res = await fetch('http://ip-api.com/json/', { method: 'GET', signal: AbortSignal.timeout(5000) });
+    if (!res.ok) Logger.die('Setup environment gagal');
+    const data = (await res.json()) as any;
+    await Bun.write(
+      '/etc/nekotun/env.conf',
+      envConf
+        .replaceAll('__APP_IP__', data.query)
+        .replaceAll('__APP_CITY__', data.city)
+        .replaceAll('__APP_ISP__', data.isp),
+    );
+
+    Logger.ok('Setup environment selesai');
+  }
+}
+
 class DropbearInstaller implements Step {
   public async run(): Promise<void> {
     Logger.info('Instalasi dropbear');
@@ -231,6 +254,29 @@ class DropbearInstaller implements Step {
   }
 }
 
+class SlowDnsInstaller implements Step {
+  public async run(): Promise<void> {
+    Logger.info('Instalasi SlowDns');
+
+    const dir = '/etc/slowdns';
+    const keyPath = `${dir}/server.key`;
+    const pubPath = `${dir}/server.pub`;
+
+    await Systemctl.stop('slowdns');
+    await Systemctl.killPorts([5300]);
+    await FileClient.resetDir(dir);
+
+    await Bun.write('/usr/local/sbin/slowdns', Bun.file(slowDnsBin));
+    await fsp.chmod('/usr/local/sbin/slowdns', 0o755);
+    await Bun.write('/etc/systemd/system/slowdns.service', slowDnsSvc);
+
+    await Bun.$`/usr/local/sbin/slowdns -gen-key -privkey-file ${keyPath} -pubkey-file ${pubPath}`;
+    await fsp.chmod(keyPath, 0o600);
+
+    if (!(await Systemctl.start('slowdns'))) Logger.die('SlowDns gagal dijalankan.');
+  }
+}
+
 class Installer {
   constructor() {
     Bun.$.env({ ...process.env, DEBIAN_FRONTEND: 'noninteractive' });
@@ -242,7 +288,9 @@ class Installer {
       new BaseSetup(),
       new SwapManager(),
       new SysctlSetup(),
+      new EnvSetup(),
       new DropbearInstaller(),
+      new SlowDnsInstaller(),
     ];
 
     for (const step of steps) await step.run();
