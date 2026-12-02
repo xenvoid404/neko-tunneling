@@ -1,6 +1,8 @@
 import fsp from 'node:fs/promises';
 
 import sysctlNekotun from '#assets/config/99-nekotun.conf' with { type: 'text' };
+import dropbearConf from '#assets/config/dropbear' with { type: 'text' };
+import issueNet from '#assets/config/issue.net' with { type: 'text' };
 
 class Config {
   public static readonly minOsVersion: Record<string, number> = { debian: 12, ubuntu: 24 };
@@ -46,6 +48,53 @@ class FileClient {
     const text = (await file.exists()) ? await file.text() : '';
     if (text.split('\n').includes(line)) return;
     await fsp.appendFile(dest, `${text === '' || text.endsWith('\n') ? '' : '\n'}${line}\n`);
+  }
+  public static async resetDir(dir: string): Promise<void> {
+    await fsp.rm(dir, { recursive: true, force: true });
+    await fsp.mkdir(dir, { recursive: true });
+  }
+}
+
+class Systemctl {
+  public static async stop(svc: string): Promise<void> {
+    await Bun.$`systemctl disable --now ${svc}`.nothrow();
+  }
+
+  public static async enable(svc: string): Promise<void> {
+    await Bun.$`systemctl daemon-reload`;
+    await Bun.$`systemctl enable ${svc}`.nothrow();
+  }
+
+  public static async start(svc: string): Promise<boolean> {
+    await this.enable(svc);
+    await Bun.$`systemctl restart ${svc}`.nothrow();
+
+    if ((await Bun.$`systemctl is-active --quiet ${svc}`.nothrow()).exitCode === 0) {
+      Logger.ok(`Service ${svc} aktif.`);
+      return true;
+    }
+
+    Logger.err(`Service ${svc} gagal jalan. Log terakhir:`);
+    await Bun.$`journalctl -u ${svc} -n 15 --no-pager`.nothrow();
+    return false;
+  }
+
+  public static async killPorts(ports: number[]): Promise<void> {
+    const out = await Bun.$`ss -tulnpH`.nothrow().text();
+
+    for (const line of out.split('\n')) {
+      const local = line.trim().split(/\s+/)[4] ?? '';
+      const port = Number(local.slice(local.lastIndexOf(':') + 1));
+      if (!ports.includes(port)) continue;
+
+      for (const [, pid] of line.matchAll(/pid=(\d+)/g)) {
+        try {
+          process.kill(Number(pid), 'SIGKILL');
+        } catch {
+          // proses sudah tidak ada
+        }
+      }
+    }
   }
 }
 
@@ -164,13 +213,37 @@ class SysctlSetup implements Step {
   }
 }
 
+class DropbearInstaller implements Step {
+  public async run(): Promise<void> {
+    Logger.info('Instalasi dropbear');
+
+    await Bun.$`apt install -yq dropbear`.nothrow();
+    await Systemctl.stop('dropbear');
+    await Systemctl.killPorts([90, 143, 69]);
+
+    await FileClient.ensureLine('/etc/shells', '/bin/false');
+    await FileClient.ensureLine('/etc/shells', '/usr/sbin/nologin');
+
+    await Bun.write('/etc/issue.net', issueNet);
+    await Bun.write('/etc/default/dropbear', dropbearConf);
+
+    if (!(await Systemctl.start('dropbear'))) Logger.die('Dropbear gagal dijalankan.');
+  }
+}
+
 class Installer {
   constructor() {
     Bun.$.env({ ...process.env, DEBIAN_FRONTEND: 'noninteractive' });
   }
 
   public async run(): Promise<void> {
-    const steps: Step[] = [new Preflight(), new BaseSetup(), new SwapManager(), new SysctlSetup()];
+    const steps: Step[] = [
+      new Preflight(),
+      new BaseSetup(),
+      new SwapManager(),
+      new SysctlSetup(),
+      new DropbearInstaller(),
+    ];
 
     for (const step of steps) await step.run();
   }
