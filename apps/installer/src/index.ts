@@ -11,6 +11,7 @@ import dropbearConf from '#assets/config/dropbear' with { type: 'text' };
 import envConf from '#assets/config/env.conf' with { type: 'text' };
 import haproxyConf from '#assets/config/haproxy.cfg' with { type: 'text' };
 import issueNet from '#assets/config/issue.net' with { type: 'text' };
+import jailLocal from '#assets/config/jail.local' with { type: 'text' };
 import openvpnConf from '#assets/config/openvpn.conf' with { type: 'text' };
 import rulesV4 from '#assets/config/rules.v4' with { type: 'text' };
 import rulesV6 from '#assets/config/rules.v6' with { type: 'text' };
@@ -516,6 +517,15 @@ class IptablesInstaller implements Step {
   }
 }
 
+class Fail2banInstaller implements Step {
+  public async run(): Promise<void> {
+    Logger.info('Instalasi Fail2ban');
+    await Bun.$`apt install -yq fail2ban`;
+    await Bun.write('/etc/fail2ban/jail.local', jailLocal);
+    if (!(await Systemctl.start('fail2ban'))) Logger.die('Fail2ban gagal dijalankan.');
+  }
+}
+
 class Installer {
   constructor() {
     Bun.$.env({ ...process.env, DEBIAN_FRONTEND: 'noninteractive' });
@@ -535,8 +545,9 @@ class Installer {
       // new XrayInstaller(),
       // new OvpnInstaller(),
       // new BadvpnInstaller(),
-      new HaproxyInstaller(),
-      new IptablesInstaller(),
+      // new HaproxyInstaller(),
+      // new IptablesInstaller(),
+      new Fail2banInstaller(),
     ];
 
     for (const step of steps) await step.run();
