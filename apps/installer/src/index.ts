@@ -1,5 +1,7 @@
 import fsp from 'node:fs/promises';
 
+import sysctlNekotun from '#assets/config/99-nekotun.conf' with { type: 'text' };
+
 class Config {
   public static readonly minOsVersion: Record<string, number> = { debian: 12, ubuntu: 24 };
   public static readonly repoUrl = 'https://cdn.nekopay.web.id';
@@ -151,13 +153,24 @@ class SwapManager implements Step {
   }
 }
 
+class SysctlSetup implements Step {
+  public async run(): Promise<void> {
+    Logger.info('Konfigurasi sysctl');
+    await Bun.write('/etc/sysctl.d/99-nekotun.conf', sysctlNekotun);
+    await Bun.$`sysctl --system`.nothrow();
+    const cc = (await Bun.$`sysctl -n net.ipv4.tcp_congestion_control`.nothrow().text()).trim();
+    if (cc === 'bbr') Logger.ok('BBR aktif');
+    else Logger.warn(`BBR tidak aktif (${cc}), kernel VPS mungkin tidak mendukung.`);
+  }
+}
+
 class Installer {
   constructor() {
     Bun.$.env({ ...process.env, DEBIAN_FRONTEND: 'noninteractive' });
   }
 
   public async run(): Promise<void> {
-    const steps: Step[] = [new Preflight(), new BaseSetup(), new SwapManager()];
+    const steps: Step[] = [new Preflight(), new BaseSetup(), new SwapManager(), new SysctlSetup()];
 
     for (const step of steps) await step.run();
   }

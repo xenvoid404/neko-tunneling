@@ -3,6 +3,9 @@
   "name": "@nekotun/installer",
   "private": true,
   "type": "module",
+  "imports": {
+    "#assets/config/*": "./assets/config/*"
+  },
   "engines": {
     "bun": ">=1.4.5"
   },
