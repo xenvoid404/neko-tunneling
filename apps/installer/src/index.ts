@@ -4,6 +4,7 @@ import slowDnsBin from '#assets/bin/slowdns' with { type: 'file' };
 import websocketBin from '#assets/bin/websocket' with { type: 'file' };
 import wgcfBin from '#assets/bin/wgcf' with { type: 'file' };
 import wireproxyBin from '#assets/bin/wireproxy' with { type: 'file' };
+import xrayBin from '#assets/bin/xray' with { type: 'file' };
 import sysctlNekotun from '#assets/config/99-nekotun.conf' with { type: 'text' };
 import dropbearConf from '#assets/config/dropbear' with { type: 'text' };
 import envConf from '#assets/config/env.conf' with { type: 'text' };
@@ -13,6 +14,18 @@ import websocketYml from '#assets/config/websocket.yml' with { type: 'text' };
 import slowDnsSvc from '#assets/systemd/slowdns.service' with { type: 'text' };
 import websocketSvc from '#assets/systemd/websocket.service' with { type: 'text' };
 import wireproxySvc from '#assets/systemd/wireproxy.service' with { type: 'text' };
+import xraySvc from '#assets/systemd/xray.service' with { type: 'text' };
+import xrayLogConf from '#assets/xray/000-log.json' with { type: 'text' };
+import xrayApiConf from '#assets/xray/001-api.json' with { type: 'text' };
+import xrayVmessConf from '#assets/xray/002-vmess.json' with { type: 'text' };
+import xrayVlessConf from '#assets/xray/003-vless.json' with { type: 'text' };
+import xrayTrojanConf from '#assets/xray/004-trojan.json' with { type: 'text' };
+import xrayOutboundsConf from '#assets/xray/005-outbounds.json' with { type: 'text' };
+import xrayPolicyConf from '#assets/xray/006-policy.json' with { type: 'text' };
+import xrayRoutingConf from '#assets/xray/007-routing.json' with { type: 'text' };
+import xrayStatsConf from '#assets/xray/008-stats.json' with { type: 'text' };
+import xrayGeoip from '#assets/xray/geoip.dat' with { type: 'file' };
+import xrayGeosite from '#assets/xray/geosite.dat' with { type: 'file' };
 
 class Config {
   public static readonly minOsVersion: Record<string, number> = { debian: 12, ubuntu: 24 };
@@ -291,7 +304,7 @@ class WebsocketInstaller implements Step {
     await Systemctl.stop('websocket');
     await Systemctl.killPorts([1230]);
 
-    await Bun.write('/usr/local/sbin/websocket', websocketBin);
+    await Bun.write('/usr/local/sbin/websocket', Bun.file(websocketBin));
     await fsp.chmod('/usr/local/sbin/websocket', 0o755);
     await Bun.write('/usr/local/sbin/websocket.yml', websocketYml);
     await Bun.write('/etc/systemd/system/websocket.service', websocketSvc);
@@ -311,9 +324,9 @@ class WireproxyInstaller implements Step {
     await Systemctl.killPorts([40000]);
     await FileClient.resetDir(dir);
 
-    await Bun.write('/usr/local/bin/wgcf', wgcfBin);
+    await Bun.write('/usr/local/bin/wgcf', Bun.file(wgcfBin));
     await fsp.chmod('/usr/local/bin/wgcf', 0o755);
-    await Bun.write('/usr/local/sbin/wireproxy', wireproxyBin);
+    await Bun.write('/usr/local/sbin/wireproxy', Bun.file(wireproxyBin));
     await fsp.chmod('/usr/local/sbin/wireproxy', 0o755);
     await Bun.write(confPath, warpConf);
     await Bun.write('/etc/systemd/system/wireproxy.service', wireproxySvc);
@@ -364,6 +377,40 @@ class WireproxyInstaller implements Step {
   }
 }
 
+class XrayInstaller implements Step {
+  public async run(): Promise<void> {
+    Logger.info('Instalasi xray');
+
+    const confDir = '/etc/xray/conf.d';
+
+    await Systemctl.stop('xray');
+    await Systemctl.killPorts([62789, 10001, 10011, 10021, 10002, 10012, 10022, 10003, 10013, 10023]);
+
+    await FileClient.resetDir(confDir);
+    await FileClient.resetDir('/usr/local/share/xray');
+    await FileClient.resetDir('/var/log/xray');
+
+    await Bun.write(`${confDir}/000-log.json`, xrayLogConf);
+    await Bun.write(`${confDir}/001-api.json`, xrayApiConf);
+    await Bun.write(`${confDir}/002-vmess.json`, xrayVmessConf.replaceAll('__UUID__', Bun.randomUUIDv7()));
+    await Bun.write(`${confDir}/003-vless.json`, xrayVlessConf.replaceAll('__UUID__', Bun.randomUUIDv7()));
+    await Bun.write(`${confDir}/004-trojan.json`, xrayTrojanConf.replaceAll('__UUID__', Bun.randomUUIDv7()));
+    await Bun.write(`${confDir}/005-outbounds.json`, xrayOutboundsConf);
+    await Bun.write(`${confDir}/006-policy.json`, xrayPolicyConf);
+    await Bun.write(`${confDir}/007-routing.json`, xrayRoutingConf);
+    await Bun.write(`${confDir}/008-stats.json`, xrayStatsConf);
+
+    await Bun.write('/usr/local/share/xray/geoip.dat', Bun.file(xrayGeoip));
+    await Bun.write('/usr/local/share/xray/geosite.dat', Bun.file(xrayGeosite));
+
+    await Bun.write('/usr/local/sbin/xray', Bun.file(xrayBin));
+    await fsp.chmod('/usr/local/sbin/xray', 0o755);
+    await Bun.write('/etc/systemd/system/xray.service', xraySvc);
+
+    if (!(await Systemctl.start('xray'))) Logger.die('Xray gagal dijalankan.');
+  }
+}
+
 class Installer {
   constructor() {
     Bun.$.env({ ...process.env, DEBIAN_FRONTEND: 'noninteractive' });
@@ -371,15 +418,16 @@ class Installer {
 
   public async run(): Promise<void> {
     const steps: Step[] = [
-      new Preflight(),
-      new BaseSetup(),
-      new SwapManager(),
-      new SysctlSetup(),
-      new EnvSetup(),
-      new DropbearInstaller(),
-      new SlowDnsInstaller(),
+      // new Preflight(),
+      // new BaseSetup(),
+      // new SwapManager(),
+      // new SysctlSetup(),
+      // new EnvSetup(),
+      // new DropbearInstaller(),
+      // new SlowDnsInstaller(),
       new WebsocketInstaller(),
       new WireproxyInstaller(),
+      new XrayInstaller(),
     ];
 
     for (const step of steps) await step.run();

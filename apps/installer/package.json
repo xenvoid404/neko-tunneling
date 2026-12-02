@@ -4,9 +4,10 @@
   "private": true,
   "type": "module",
   "imports": {
-    "#assets/config/*": "./assets/config/*",
     "#assets/bin/*": "./assets/bin/*",
-    "#assets/systemd/*": "./assets/systemd/*"
+    "#assets/config/*": "./assets/config/*",
+    "#assets/systemd/*": "./assets/systemd/*",
+    "#assets/xray/*": "./assets/xray/*"
   },
   "engines": {
     "bun": ">=1.4.5"
