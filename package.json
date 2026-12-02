@@ -6,6 +6,11 @@
     "apps/*"
   ],
   "type": "module",
+  "scripts": {
+    "fmt:installer": "bun --cwd=apps/installer fmt",
+    "check:installer": "bun --cwd=apps/installer check",
+    "build:installer": "bun --cwd=apps/installer build --compile --aot --target=bun-linux-x64 --format=esm --minify --sourcemap=none --trim src/index.ts --outfile=bin/install"
+  },
   "devDependencies": {
     "@types/bun": "latest",
     "typescript": "^7"
