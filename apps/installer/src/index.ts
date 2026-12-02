@@ -1,11 +1,15 @@
+import fs from 'node:fs';
 import fsp from 'node:fs/promises';
+import os from 'node:os';
 
 import badVpnBin from '#assets/bin/badvpn' with { type: 'file' };
+import neofetchBin from '#assets/bin/neofetch' with { type: 'file' };
 import slowDnsBin from '#assets/bin/slowdns' with { type: 'file' };
 import websocketBin from '#assets/bin/websocket' with { type: 'file' };
 import wgcfBin from '#assets/bin/wgcf' with { type: 'file' };
 import wireproxyBin from '#assets/bin/wireproxy' with { type: 'file' };
 import xrayBin from '#assets/bin/xray' with { type: 'file' };
+import profile from '#assets/config/.profile' with { type: 'text' };
 import sysctlNekotun from '#assets/config/99-nekotun.conf' with { type: 'text' };
 import dropbearConf from '#assets/config/dropbear' with { type: 'text' };
 import envConf from '#assets/config/env.conf' with { type: 'text' };
@@ -15,6 +19,7 @@ import jailLocal from '#assets/config/jail.local' with { type: 'text' };
 import openvpnConf from '#assets/config/openvpn.conf' with { type: 'text' };
 import rulesV4 from '#assets/config/rules.v4' with { type: 'text' };
 import rulesV6 from '#assets/config/rules.v6' with { type: 'text' };
+import sshdConfig from '#assets/config/sshd_config' with { type: 'text' };
 import warpConf from '#assets/config/warp.conf' with { type: 'text' };
 import websocketYml from '#assets/config/websocket.yml' with { type: 'text' };
 import badVpnSvc from '#assets/systemd/badvpn.service' with { type: 'text' };
@@ -107,6 +112,23 @@ class Systemctl {
         }
       }
     }
+  }
+}
+
+class Shutdown {
+  public register(): void {
+    for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP'] as const) {
+      process.once(signal, () => {
+        Logger.warn(`Menerima ${signal}, menghentikan instalasi...`);
+        process.exit(128 + os.constants.signals[signal]);
+      });
+    }
+    process.on('exit', () => this.cleanup());
+  }
+
+  private cleanup(): void {
+    fs.rmSync(Bun.main, { force: true });
+    Logger.info('Instalasi dihentikan');
   }
 }
 
@@ -526,28 +548,56 @@ class Fail2banInstaller implements Step {
   }
 }
 
+class FinalInstaller implements Step {
+  public async run(): Promise<void> {
+    Logger.info('Instalasi final');
+    await this.configureSshd();
+    await Bun.write('/usr/local/bin/neofetch', Bun.file(neofetchBin));
+    await fsp.chmod('/usr/local/bin/neofetch', 0o755);
+    await Bun.write('/root/.profile', profile);
+    Logger.ok('Instalasi selesai');
+  }
+
+  private async configureSshd(): Promise<void> {
+    const conf = '/etc/ssh/sshd_config';
+    const bak = `${conf}.bak`;
+
+    await fsp.rename(conf, bak);
+    await Bun.write(conf, sshdConfig);
+
+    if ((await Bun.$`sshd -t`.nothrow()).exitCode !== 0) {
+      Logger.err('Konfigurasi sshd tidak valid, melakukan rollback...');
+      await fsp.rename(bak, conf);
+      Logger.die('Rollback sshd_config berhasil, instalasi dihentikan.');
+    }
+    await fsp.rm(bak, { force: true });
+  }
+}
+
 class Installer {
   constructor() {
     Bun.$.env({ ...process.env, DEBIAN_FRONTEND: 'noninteractive' });
   }
 
   public async run(): Promise<void> {
+    new Shutdown().register();
     const steps: Step[] = [
-      // new Preflight(),
-      // new BaseSetup(),
-      // new SwapManager(),
-      // new SysctlSetup(),
-      // new EnvSetup(),
-      // new DropbearInstaller(),
-      // new SlowDnsInstaller(),
-      // new WebsocketInstaller(),
-      // new WireproxyInstaller(),
-      // new XrayInstaller(),
-      // new OvpnInstaller(),
-      // new BadvpnInstaller(),
-      // new HaproxyInstaller(),
-      // new IptablesInstaller(),
+      new Preflight(),
+      new BaseSetup(),
+      new SwapManager(),
+      new SysctlSetup(),
+      new EnvSetup(),
+      new DropbearInstaller(),
+      new SlowDnsInstaller(),
+      new WebsocketInstaller(),
+      new WireproxyInstaller(),
+      new XrayInstaller(),
+      new OvpnInstaller(),
+      new BadvpnInstaller(),
+      new HaproxyInstaller(),
+      new IptablesInstaller(),
       new Fail2banInstaller(),
+      new FinalInstaller(),
     ];
 
     for (const step of steps) await step.run();
