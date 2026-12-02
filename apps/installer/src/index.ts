@@ -1,5 +1,8 @@
+import fsp from 'node:fs/promises';
+
 class Config {
   public static readonly minOsVersion: Record<string, number> = { debian: 12, ubuntu: 24 };
+  public static readonly repoUrl = 'https://cdn.nekopay.web.id';
 }
 
 class Color {
@@ -33,6 +36,15 @@ class Logger {
   }
 }
 
+class FileClient {
+  public static async ensureLine(dest: string, line: string): Promise<void> {
+    const file = Bun.file(dest);
+    const text = (await file.exists()) ? await file.text() : '';
+    if (text.split('\n').includes(line)) return;
+    await fsp.appendFile(dest, `${text === '' || text.endsWith('\n') ? '' : '\n'}${line}\n`);
+  }
+}
+
 interface Step {
   run(): Promise<void>;
 }
@@ -43,6 +55,7 @@ class Preflight implements Step {
     this.checkArch();
     await this.checkVirt();
     await this.checkOs();
+    await this.checkInternet();
   }
 
   private checkRoot(): void {
@@ -81,6 +94,25 @@ class Preflight implements Step {
     else if ((parseInt(version, 10) || 0) < min) Logger.die(`Butuh ${id} ${min}+, ini ${version}.`);
 
     Logger.ok(`${id} ${version} didukung.`);
+  }
+  private async checkInternet(): Promise<void> {
+    Logger.info('Cek koneksi internet...');
+
+    if (!(await this.isOnline())) {
+      Logger.warn('Mencoba memperbaiki resolver...');
+      FileClient.ensureLine('/etc/resolv.conf', 'nameserver 1.1.1.1');
+      FileClient.ensureLine('/etc/resolv.conf', 'nameserver 8.8.8.8');
+      if (!(await this.isOnline())) Logger.die('Tidak ada koneksi internet. Cek jaringan VPS.');
+    }
+
+    Logger.ok('Internet tersedia');
+  }
+
+  private isOnline(): Promise<boolean> {
+    return fetch(Config.repoUrl, { method: 'HEAD', signal: AbortSignal.timeout(5000) }).then(
+      () => true,
+      () => false,
+    );
   }
 }
 
