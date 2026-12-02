@@ -1,11 +1,14 @@
 import fsp from 'node:fs/promises';
 
 import slowDnsBin from '#assets/bin/slowdns' with { type: 'file' };
+import websocketBin from '#assets/bin/websocket' with { type: 'file' };
 import sysctlNekotun from '#assets/config/99-nekotun.conf' with { type: 'text' };
 import dropbearConf from '#assets/config/dropbear' with { type: 'text' };
 import envConf from '#assets/config/env.conf' with { type: 'text' };
 import issueNet from '#assets/config/issue.net' with { type: 'text' };
+import websocketYml from '#assets/config/websocket.yml' with { type: 'text' };
 import slowDnsSvc from '#assets/systemd/slowdns.service' with { type: 'text' };
+import websocketSvc from '#assets/systemd/websocket.service' with { type: 'text' };
 
 class Config {
   public static readonly minOsVersion: Record<string, number> = { debian: 12, ubuntu: 24 };
@@ -277,6 +280,22 @@ class SlowDnsInstaller implements Step {
   }
 }
 
+class WebsocketInstaller implements Step {
+  public async run(): Promise<void> {
+    Logger.info('Instalasi proxy websocket');
+
+    await Systemctl.stop('websocket');
+    await Systemctl.killPorts([1230]);
+
+    await Bun.write('/usr/local/sbin/websocket', websocketBin);
+    await fsp.chmod('/usr/local/sbin/websocket', 0o755);
+    await Bun.write('/usr/local/sbin/websocket.yml', websocketYml);
+    await Bun.write('/etc/systemd/system/websocket.service', websocketSvc);
+
+    if (!(await Systemctl.start('websocket'))) Logger.die('Websocket gagal dijalankan.');
+  }
+}
+
 class Installer {
   constructor() {
     Bun.$.env({ ...process.env, DEBIAN_FRONTEND: 'noninteractive' });
@@ -291,6 +310,7 @@ class Installer {
       new EnvSetup(),
       new DropbearInstaller(),
       new SlowDnsInstaller(),
+      new WebsocketInstaller(),
     ];
 
     for (const step of steps) await step.run();
