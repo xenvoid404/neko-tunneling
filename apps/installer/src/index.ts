@@ -9,6 +9,7 @@ import xrayBin from '#assets/bin/xray' with { type: 'file' };
 import sysctlNekotun from '#assets/config/99-nekotun.conf' with { type: 'text' };
 import dropbearConf from '#assets/config/dropbear' with { type: 'text' };
 import envConf from '#assets/config/env.conf' with { type: 'text' };
+import haproxyConf from '#assets/config/haproxy.cfg' with { type: 'text' };
 import issueNet from '#assets/config/issue.net' with { type: 'text' };
 import openvpnConf from '#assets/config/openvpn.conf' with { type: 'text' };
 import warpConf from '#assets/config/warp.conf' with { type: 'text' };
@@ -442,9 +443,8 @@ class OvpnInstaller implements Step {
     await Bun.$`openssl req -newkey rsa:2048 -nodes -keyout ${this.dir}/server.key -out ${this.dir}/server.csr -subj ${srvSubj}`.nothrow();
     await Bun.$`openssl x509 -req -in ${this.dir}/server.csr -CA ${this.dir}/ca.crt -CAkey ${this.dir}/ca.key -CAcreateserial -out ${this.dir}/server.crt -days 3650 -extfile ${this.dir}/server.ext`.nothrow();
     await Bun.$`openssl dhparam -out ${this.dir}/dh.pem 2048`.nothrow();
-    await Bun.$`openvpn --genkey secret ${this.dir}/tls-crypt.key`.nothrow();
 
-    for (const key of ['ca.key', 'server.key', 'tls-crypt.key']) await fsp.chmod(`${this.dir}/${key}`, 0o600);
+    for (const key of ['ca.key', 'server.key']) await fsp.chmod(`${this.dir}/${key}`, 0o600);
     for (const tmp of ['server.csr', 'server.ext', 'ca.srl']) await fsp.rm(`${this.dir}/${tmp}`, { force: true });
   }
   private async findPamPlugin(): Promise<string> {
@@ -471,6 +471,39 @@ class BadvpnInstaller implements Step {
   }
 }
 
+class HaproxyInstaller implements Step {
+  private readonly dir = '/etc/haproxy';
+  private readonly confPath = `${this.dir}/haproxy.cfg`;
+
+  public async run(): Promise<void> {
+    Logger.info('Instalasi HAProxy');
+
+    await Bun.$`apt install -yq haproxy`;
+    await Systemctl.stop('haproxy');
+    await Systemctl.killPorts([80, 443, 444]);
+
+    await FileClient.resetDir(this.dir);
+    await Bun.write(this.confPath, haproxyConf);
+    await this.createSelfSignedCert();
+
+    await Bun.$`haproxy -c -f ${this.confPath}`;
+    if (!(await Systemctl.start('haproxy'))) Logger.die('HAProxy gagal dijalankan.');
+  }
+
+  private async createSelfSignedCert(): Promise<void> {
+    const certs = `${this.dir}/certs`;
+    const key = `${certs}/key.pem`;
+    const crt = `${certs}/crt.pem`;
+    const pem = `${certs}/haproxy.pem`;
+    const subject = `/C=US/ST=Dragon/L=Butterfly/O=ShadowBan/CN=Nekotun-Domain`;
+
+    await fsp.mkdir(certs, { recursive: true });
+    await Bun.$`openssl req -x509 -newkey rsa:2048 -nodes -days 3650 -keyout ${key} -out ${crt} -subj ${subject}`.nothrow();
+    await Bun.write(pem, (await Bun.file(crt).text()) + (await Bun.file(key).text()));
+    await fsp.chmod(pem, 0o600);
+  }
+}
+
 class Installer {
   constructor() {
     Bun.$.env({ ...process.env, DEBIAN_FRONTEND: 'noninteractive' });
@@ -488,8 +521,9 @@ class Installer {
       // new WebsocketInstaller(),
       // new WireproxyInstaller(),
       // new XrayInstaller(),
-      // new OvpnInstaller(),
-      new BadvpnInstaller(),
+      new OvpnInstaller(),
+      // new BadvpnInstaller(),
+      new HaproxyInstaller(),
     ];
 
     for (const step of steps) await step.run();
