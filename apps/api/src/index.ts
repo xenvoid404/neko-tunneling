@@ -2,7 +2,7 @@ import { Elysia } from 'elysia';
 
 import { Config } from '#config';
 import { Logger } from '#lib/logger';
-import { LoggerMiddleware, RecoveryMiddleware } from '#middleware';
+import { AuthMiddleware, LoggerMiddleware, RecoveryMiddleware } from '#middleware';
 import { Sqlite } from '#platform/sqlite';
 
 const cfg = new Config(Bun.env);
@@ -11,8 +11,9 @@ const sqlite = new Sqlite(cfg);
 
 const loggerMdl = new LoggerMiddleware(log);
 const recoveryMdl = new RecoveryMiddleware(log);
+const authMdl = new AuthMiddleware(cfg, log);
 
-const app = new Elysia({ name: 'main-router' }).use(loggerMdl.handle().use(recoveryMdl.handle()));
+const app = new Elysia({ name: 'main-router' }).use(loggerMdl.handle().use(recoveryMdl.handle()).use(authMdl.handle()));
 
 log.info('Semua konstruktor berhasil dimuat');
 
