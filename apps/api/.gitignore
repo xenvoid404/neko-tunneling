@@ -1,0 +1,12 @@
+# Environment & Local Secrets
+.env
+.env.*
+!.env.example
+
+# Dependencies & Package Managers
+data
+node_modules
+node_modules.bun
+
+# Build Outputs & Generated Dist
+bin

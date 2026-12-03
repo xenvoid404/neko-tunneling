@@ -7,10 +7,16 @@
   ],
   "type": "module",
   "scripts": {
+    "fmt:api": "bun --cwd=apps/api fmt",
     "fmt:installer": "bun --cwd=apps/installer fmt",
-    "fmt:all": "bun fmt && bun fmt:installer",
+    "fmt:all": "bun fmt && bun fmt:api && bun fmt:installer",
+    "check:api": "bun --cwd=apps/api check",
     "check:installer": "bun --cwd=apps/installer check",
-    "build:installer": "bun --cwd=apps/installer build --compile --aot --target=bun-linux-x64 --format=esm --minify --sourcemap=none --trim src/index.ts --outfile=bin/install"
+    "check:all": "bun check:api && bun check:installer",
+    "build:api": "bun --cwd=apps/api build --compile --target=bun-linux-x64 --format=esm --bytecode --minify --sourcemap=none --trim src/index.ts --outfile=bin/servus",
+    "build:installer": "bun --cwd=apps/installer build --compile --aot --target=bun-linux-x64 --format=esm --minify --sourcemap=none --trim src/index.ts --outfile=bin/install",
+    "build:all": "bun build:api && bun build:installer",
+    "dev:api": "bun --cwd=apps/api run src/index.ts"
   },
   "devDependencies": {
     "@types/bun": "latest",
