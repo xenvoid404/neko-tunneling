@@ -16,7 +16,9 @@
     "build:api": "bun --cwd=apps/api build --compile --target=bun-linux-x64 --format=esm --bytecode --minify --sourcemap=none --trim src/index.ts --outfile=bin/servus",
     "build:installer": "bun --cwd=apps/installer build --compile --aot --target=bun-linux-x64 --format=esm --minify --sourcemap=none --trim src/index.ts --outfile=bin/install",
     "build:all": "bun build:api && bun build:installer",
-    "dev:api": "bun --cwd=apps/api run src/index.ts"
+    "dev:api": "bun --cwd=apps/api run src/index.ts",
+    "db:generate": "bun --cwd apps/api drizzle-kit generate",
+    "db:migrate": "cat apps/api/drizzle/*/*.sql | sqlite3 apps/api/data/sqlite.db"
   },
   "devDependencies": {
     "@types/bun": "latest",
