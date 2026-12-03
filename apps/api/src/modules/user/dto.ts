@@ -19,7 +19,7 @@ export const CreateRequestSchema = z.strictObject({
     .max(20, 'password maksimal 20 karakter')
     .refine((val) => /^[a-z0-9]+$/.test(val), { message: 'password hanya boleh berisi huruf kecil dan angka' })
     .optional(),
-  limitIp: z.coerce.number('limit ip harus berupa amgka').int().min(0, 'limit ip minimal 0'),
+  limitIp: z.coerce.number('limit ip harus berupa amgka').int().min(0, 'limit ip minimal 0').default(0),
   limitQuota: z.coerce.number('limit kuota harus berupa amgka').int().min(0, 'limit quota minimal 0').optional(),
   expired: z.coerce.number('expired harus berupa angka').int().min(1, 'expired minimal 1 hari'),
 });
@@ -35,18 +35,18 @@ export const SshResponseSchema = OkSchema(
     password: z.string(),
     expired: z.string(),
     port: z.strictObject({
-      tls: z.array(z.number().int().min(1).max(65535)),
-      ntls: z.array(z.number().int().min(1).max(65535)),
-      ovpntcp: z.array(z.number().int().min(1).max(65535)),
-      ovpnudp: z.array(z.number().int().min(1).max(65535)),
-      slowdns: z.array(z.number().int().min(1).max(65535)),
-      udpcustom: z.array(z.number().int().min(1).max(65535)),
-      udpgw: z.array(z.number().int().min(1).max(65535)),
+      tls: z.array(z.string()),
+      ntls: z.array(z.string()),
+      ovpntcp: z.array(z.string()),
+      ovpnudp: z.array(z.string()),
+      slowdns: z.array(z.string()),
+      udpcustom: z.array(z.string()),
+      udpgw: z.array(z.string()),
     }),
-    payload: {
+    payload: z.strictObject({
       cdn: z.string(),
       withpath: z.string(),
-    },
+    }),
   }),
 );
 

@@ -4,9 +4,11 @@
   "private": true,
   "type": "module",
   "imports": {
+    "#integration/*": "./src/integration/*.ts",
     "#lib/*": "./src/lib/*.ts",
     "#middleware": "./src/middleware/index.ts",
     "#modules/docs": "./src/modules/docs/index.ts",
+    "#modules/user": "./src/modules/user/index.ts",
     "#platform/sqlite": "./src/platform/sqlite/index.ts",
     "#platform/sqlite/*": "./src/platform/sqlite/*.ts",
     "#config": "./src/config.ts"
