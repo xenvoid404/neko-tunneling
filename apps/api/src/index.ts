@@ -2,13 +2,16 @@ import { Elysia } from 'elysia';
 
 import { Config } from '#config';
 import { Logger } from '#lib/logger';
+import { LoggerMiddleware } from '#middleware';
 import { Sqlite } from '#platform/sqlite';
 
 const cfg = new Config(Bun.env);
 const log = new Logger(cfg);
 const sqlite = new Sqlite(cfg);
 
-const app = new Elysia({ name: 'main-router' });
+const loggerMdl = new LoggerMiddleware(log);
+
+const app = new Elysia({ name: 'main-router' }).use(loggerMdl.handle());
 
 log.info('Semua konstruktor berhasil dimuat');
 

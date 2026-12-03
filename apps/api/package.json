@@ -5,6 +5,7 @@
   "type": "module",
   "imports": {
     "#lib/*": "./src/lib/*.ts",
+    "#middleware": "./src/middleware/index.ts",
     "#platform/sqlite": "./src/platform/sqlite/index.ts",
     "#platform/sqlite/*": "./src/platform/sqlite/*.ts",
     "#config": "./src/config.ts"

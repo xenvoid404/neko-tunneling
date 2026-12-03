@@ -1,7 +1,7 @@
 import { z } from 'zod';
 
 const ConfigSchema = z.object({
-  APP_PORT: z.coerce.number().int().positive().min(1).max(65535).default(8000),
+  APP_PORT: z.coerce.number().int().positive().min(1).max(65535).default(3000),
   LOG_LEVEL: z.enum(['debug', 'info', 'warn', 'error']).default('debug'),
   DB_URL: z.string().min(1),
 });
