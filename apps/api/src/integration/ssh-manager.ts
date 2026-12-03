@@ -1,9 +1,6 @@
-import { dayjs } from '#lib/dayjs';
-
 export class SshManager {
-  public async addUser(username: string, password: string, expired: number): Promise<boolean> {
-    const cmdAdd =
-      await Bun.$`useradd -M -N -s /bin/false ${username} -e ${dayjs().add(expired, 'day').format('YYYY-MM-DD')}`;
+  public async addUser(username: string, password: string): Promise<boolean> {
+    const cmdAdd = await Bun.$`useradd -M -N -s /bin/false ${username}`;
     if (cmdAdd.exitCode !== 0) return false;
     const cmdPass = await Bun.$`echo ${username}:${password} | chpasswd`;
     if (cmdPass.exitCode !== 0) {
