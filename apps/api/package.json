@@ -6,11 +6,13 @@
   "imports": {
     "#lib/*": "./src/lib/*.ts",
     "#middleware": "./src/middleware/index.ts",
+    "#modules/docs": "./src/modules/docs/index.ts",
     "#platform/sqlite": "./src/platform/sqlite/index.ts",
     "#platform/sqlite/*": "./src/platform/sqlite/*.ts",
     "#config": "./src/config.ts"
   },
   "dependencies": {
+    "@elysia/openapi": "^1.4.17",
     "drizzle-orm": "^1.0.0-rc.6",
     "elysia": "^1.4.32",
     "pino": "^10.4.0",

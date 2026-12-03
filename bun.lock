@@ -12,6 +12,7 @@
     "apps/api": {
       "name": "@nekotun/api",
       "dependencies": {
+        "@elysia/openapi": "^1.4.17",
         "drizzle-orm": "^1.0.0-rc.6",
         "elysia": "^1.4.32",
         "pino": "^10.4.0",
@@ -27,6 +28,8 @@
   },
   "packages": {
     "@borewit/text-codec": ["@borewit/text-codec@0.2.3", "", {}, "sha512-49CycTz1aAZmvFcwkeFyhud1HUmRIB5Tabf7ALV+VA4Iu85MTfz2cUwzPagMFAdVBvrWdkCxG67I30tUwwpKsw=="],
+
+    "@elysia/openapi": ["@elysia/openapi@1.4.17", "", { "peerDependencies": { "@sinclair/typebox": ">= 0.34.0 < 1", "elysia": ">= 1.4.0", "typescript": ">= 5.0.0" } }, "sha512-rmyqxfoQyM6QMsxelt6RMuM8b0I6y33KgGcrm5LKw2xIOVHRFg9EAbxFejZBfyZmVYkY3EazgaPNlEz4HJ3Thg=="],
 
     "@nekotun/api": ["@nekotun/api@workspace:apps/api"],
 

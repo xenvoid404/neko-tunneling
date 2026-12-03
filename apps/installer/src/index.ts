@@ -1,3 +1,4 @@
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import fsp from 'node:fs/promises';
 import os from 'node:os';
@@ -253,19 +254,26 @@ class SysctlSetup implements Step {
 }
 
 class EnvSetup implements Step {
+  private readonly dir = '/etc/nekotun';
+  private readonly dbDir = '/var/lib/nekotun';
+
   public async run(): Promise<void> {
     Logger.info('Setup environment');
 
-    await FileClient.resetDir('/etc/nekotun');
+    await FileClient.resetDir(this.dir);
+    await FileClient.resetDir(this.dbDir);
+
     const res = await fetch('http://ip-api.com/json/', { method: 'GET', signal: AbortSignal.timeout(5000) });
     if (!res.ok) Logger.die('Setup environment gagal');
     const data = (await res.json()) as any;
     await Bun.write(
       '/etc/nekotun/env.conf',
       envConf
+        .replaceAll('__APP_KEY__', crypto.randomBytes(16).toString('hex'))
         .replaceAll('__APP_IP__', data.query)
         .replaceAll('__APP_CITY__', data.city)
-        .replaceAll('__APP_ISP__', data.isp),
+        .replaceAll('__APP_ISP__', data.isp)
+        .replaceAll('__DB_URL__', `${this.dbDir}/sqlite.db`),
     );
 
     Logger.ok('Setup environment selesai');
