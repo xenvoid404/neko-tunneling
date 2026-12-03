@@ -36,3 +36,6 @@ export type ErrorResponse = {
   message: string;
   errors?: Record<string, string[]>;
 };
+
+const BaseOkSchema = { success: z.literal(true), code: z.literal('OK'), message: z.string() };
+export const OkSchema = <T extends z.ZodType>(data: T) => z.strictObject({ ...BaseOkSchema, data });
