@@ -21,6 +21,15 @@ export class DocsRouter {
             version: '1.0.0',
           },
           servers: [{ url: `http://${this.cfg.APP_DOMAIN}`, description: 'Production' }],
+          components: {
+            securitySchemes: {
+              bearerAuth: {
+                type: 'http',
+                scheme: 'bearer',
+              },
+            },
+          },
+          security: [{ bearerAuth: [] }],
         },
         path: '/docs',
         scalar: {
@@ -31,6 +40,9 @@ export class DocsRouter {
           hiddenClients: true,
           showDeveloperTools: 'never',
           theme: 'purple',
+          authentication: {
+            preferredSecurityScheme: 'bearerAuth',
+          },
         },
       }),
     );

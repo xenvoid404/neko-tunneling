@@ -19,8 +19,8 @@ const docsRtr = new DocsRouter(cfg);
 const app = new Elysia({ name: 'main-router' })
   .use(loggerMdl.handle())
   .use(recoveryMdl.handle())
-  .use(authMdl.handle())
-  .use(docsRtr.register());
+  .use(docsRtr.register())
+  .use(authMdl.handle());
 
 log.info('Semua konstruktor berhasil dimuat');
 

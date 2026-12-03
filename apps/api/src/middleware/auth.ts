@@ -7,8 +7,6 @@ import { AppError } from '#lib/error';
 import type { Logger } from '#lib/logger';
 
 export class AuthMiddleware {
-  private readonly bypass = ['/docs'];
-
   constructor(
     private readonly cfg: Config,
     private readonly log: Logger,
@@ -17,8 +15,6 @@ export class AuthMiddleware {
   public handle() {
     return new Elysia({ name: 'auth-middleware' })
       .onBeforeHandle(({ headers, path, request }) => {
-        if (this.bypass.some((p) => path.startsWith(p))) return;
-
         const authHeader = headers['authorization'];
         const bearerToken = authHeader?.startsWith('Bearer ') ? authHeader.slice(7) : '';
         if (!bearerToken) {
