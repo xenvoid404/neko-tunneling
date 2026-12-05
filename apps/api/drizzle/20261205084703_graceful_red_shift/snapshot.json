@@ -1,17 +1,17 @@
 {
   "version": "7",
   "dialect": "sqlite",
-  "id": "f61bf248-a278-4d18-be75-6b9651ae15e0",
+  "id": "27261c6d-ffb9-4b4f-8c10-a8a63e7cec8e",
   "prevIds": [
     "00000000-0000-0000-0000-000000000000"
   ],
   "ddl": [
     {
-      "name": "users",
+      "name": "accounts",
       "entityType": "tables"
     },
     {
-      "table": "users",
+      "table": "accounts",
       "name": "id",
       "type": "integer",
       "notNull": false,
@@ -21,7 +21,17 @@
       "entityType": "columns"
     },
     {
-      "table": "users",
+      "table": "accounts",
+      "name": "type",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "accounts",
       "name": "protocol",
       "type": "text",
       "notNull": true,
@@ -31,7 +41,7 @@
       "entityType": "columns"
     },
     {
-      "table": "users",
+      "table": "accounts",
       "name": "username",
       "type": "text",
       "notNull": true,
@@ -41,7 +51,7 @@
       "entityType": "columns"
     },
     {
-      "table": "users",
+      "table": "accounts",
       "name": "password",
       "type": "text",
       "notNull": true,
@@ -51,7 +61,7 @@
       "entityType": "columns"
     },
     {
-      "table": "users",
+      "table": "accounts",
       "name": "limit_ip",
       "type": "integer",
       "notNull": true,
@@ -61,7 +71,7 @@
       "entityType": "columns"
     },
     {
-      "table": "users",
+      "table": "accounts",
       "name": "used_ip",
       "type": "integer",
       "notNull": true,
@@ -71,7 +81,7 @@
       "entityType": "columns"
     },
     {
-      "table": "users",
+      "table": "accounts",
       "name": "limit_quota",
       "type": "integer",
       "notNull": true,
@@ -81,7 +91,7 @@
       "entityType": "columns"
     },
     {
-      "table": "users",
+      "table": "accounts",
       "name": "used_quota",
       "type": "integer",
       "notNull": true,
@@ -91,7 +101,7 @@
       "entityType": "columns"
     },
     {
-      "table": "users",
+      "table": "accounts",
       "name": "status",
       "type": "text",
       "notNull": false,
@@ -101,7 +111,7 @@
       "entityType": "columns"
     },
     {
-      "table": "users",
+      "table": "accounts",
       "name": "locked_at",
       "type": "integer",
       "notNull": false,
@@ -111,7 +121,7 @@
       "entityType": "columns"
     },
     {
-      "table": "users",
+      "table": "accounts",
       "name": "unlocked_at",
       "type": "integer",
       "notNull": false,
@@ -121,7 +131,7 @@
       "entityType": "columns"
     },
     {
-      "table": "users",
+      "table": "accounts",
       "name": "expired_at",
       "type": "integer",
       "notNull": true,
@@ -131,7 +141,7 @@
       "entityType": "columns"
     },
     {
-      "table": "users",
+      "table": "accounts",
       "name": "created_at",
       "type": "integer",
       "notNull": true,
@@ -141,7 +151,7 @@
       "entityType": "columns"
     },
     {
-      "table": "users",
+      "table": "accounts",
       "name": "updated_at",
       "type": "integer",
       "notNull": true,
@@ -151,8 +161,8 @@
       "entityType": "columns"
     },
     {
-      "table": "users",
-      "name": "users_pk",
+      "table": "accounts",
+      "name": "accounts_pk",
       "columns": [
         "id"
       ],
@@ -160,8 +170,8 @@
       "entityType": "pks"
     },
     {
-      "table": "users",
-      "name": "users_username_unique",
+      "table": "accounts",
+      "name": "accounts_username_unique",
       "columns": [
         "username"
       ],

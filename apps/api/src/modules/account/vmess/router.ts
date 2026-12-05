@@ -20,7 +20,7 @@ export class VmessRouter {
           body: dto.CreateRequestSchema,
           response: { 200: dto.CreateResponseSchema },
           detail: {
-            tags: ['Layanan Vmess'],
+            tags: ['Vmess'],
             summary: 'Create Akun',
             description: 'Buat akun vmess baru dengan masa aktif fleksibel',
           },

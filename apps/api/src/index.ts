@@ -7,6 +7,7 @@ import { Logger } from '#lib/logger';
 import { AuthMiddleware, LoggerMiddleware, RecoveryMiddleware } from '#middleware';
 import { AccountRepository } from '#modules/account';
 import { SshRouter, SshService } from '#modules/account/ssh';
+import { VlessRouter, VlessService } from '#modules/account/vless';
 import { VmessRouter, VmessService } from '#modules/account/vmess';
 import { DocsRouter } from '#modules/docs';
 import { Sqlite } from '#platform/sqlite';
@@ -22,6 +23,7 @@ const accountRepo = new AccountRepository(sqlite);
 
 const sshSvc = new SshService(cfg, accountRepo, sshMng);
 const vmessSvc = new VmessService(cfg, accountRepo, xrayMng);
+const vlessSvc = new VlessService(cfg, accountRepo, xrayMng);
 
 const loggerMdl = new LoggerMiddleware(log);
 const recoveryMdl = new RecoveryMiddleware(log);
@@ -30,6 +32,7 @@ const authMdl = new AuthMiddleware(cfg, log);
 const docsRtr = new DocsRouter(cfg);
 const sshRtr = new SshRouter(sshSvc);
 const vmessRtr = new VmessRouter(vmessSvc);
+const vlessRtr = new VlessRouter(vlessSvc);
 
 const app = new Elysia({ name: 'main-router' })
   .use(loggerMdl.handle())
@@ -37,7 +40,8 @@ const app = new Elysia({ name: 'main-router' })
   .use(docsRtr.register())
   .use(authMdl.handle())
   .use(sshRtr.register())
-  .use(vmessRtr.register());
+  .use(vmessRtr.register())
+  .use(vlessRtr.register());
 
 log.info('Semua konstruktor berhasil dimuat');
 

@@ -9,6 +9,7 @@
     "#middleware": "./src/middleware/index.ts",
     "#modules/account": "./src/modules/account/index.ts",
     "#modules/account/ssh": "./src/modules/account/ssh/index.ts",
+    "#modules/account/vless": "./src/modules/account/vless/index.ts",
     "#modules/account/vmess": "./src/modules/account/vmess/index.ts",
     "#modules/docs": "./src/modules/docs/index.ts",
     "#platform/sqlite": "./src/platform/sqlite/index.ts",

@@ -20,7 +20,7 @@ export class SshRouter {
           body: dto.CreateRequestSchema,
           response: { 200: dto.CreateResponseSchema },
           detail: {
-            tags: ['Layanan Ssh'],
+            tags: ['Ssh'],
             summary: 'Create Akun',
             description: 'Buat akun ssh baru dengan masa aktif fleksibel',
           },

@@ -1,5 +1,6 @@
-CREATE TABLE `users` (
+CREATE TABLE `accounts` (
 	`id` integer PRIMARY KEY AUTOINCREMENT,
+	`type` text NOT NULL,
 	`protocol` text NOT NULL,
 	`username` text NOT NULL UNIQUE,
 	`password` text NOT NULL,

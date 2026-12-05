@@ -42,7 +42,7 @@ export class VmessService {
       hostname: this.cfg.APP_DOMAIN,
       username: account.username,
       password: account.password,
-      expired: dayjs(account.expiredAt).format('DD-MM-YYYY, HH:mm:ss'),
+      expired: dayjs(account.expiredAt).format('YYYY-MM-DD, HH:mm:ss'),
       port: {
         tls: ['443', '8443'],
         ntls: ['80', '8080'],
