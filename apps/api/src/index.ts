@@ -2,34 +2,42 @@ import { Elysia } from 'elysia';
 
 import { Config } from '#config';
 import { SshManager } from '#integration/ssh-manager';
+import { XrayManager } from '#integration/xray-manager';
 import { Logger } from '#lib/logger';
 import { AuthMiddleware, LoggerMiddleware, RecoveryMiddleware } from '#middleware';
+import { AccountRepository } from '#modules/account';
+import { SshRouter, SshService } from '#modules/account/ssh';
+import { VmessRouter, VmessService } from '#modules/account/vmess';
 import { DocsRouter } from '#modules/docs';
-import { UserRepository, UserRouter, UserService } from '#modules/user';
 import { Sqlite } from '#platform/sqlite';
 
 const cfg = new Config(Bun.env);
 const log = new Logger(cfg);
 const sqlite = new Sqlite(cfg);
 
-const sshMng = new SshManager();
+const sshMng = new SshManager(log);
+const xrayMng = new XrayManager(log);
 
-const userRepo = new UserRepository(sqlite);
-const userSvc = new UserService(cfg, userRepo, sshMng);
+const accountRepo = new AccountRepository(sqlite);
+
+const sshSvc = new SshService(cfg, accountRepo, sshMng);
+const vmessSvc = new VmessService(cfg, accountRepo, xrayMng);
 
 const loggerMdl = new LoggerMiddleware(log);
 const recoveryMdl = new RecoveryMiddleware(log);
 const authMdl = new AuthMiddleware(cfg, log);
 
 const docsRtr = new DocsRouter(cfg);
-const userRtr = new UserRouter(userSvc);
+const sshRtr = new SshRouter(sshSvc);
+const vmessRtr = new VmessRouter(vmessSvc);
 
 const app = new Elysia({ name: 'main-router' })
   .use(loggerMdl.handle())
   .use(recoveryMdl.handle())
   .use(docsRtr.register())
   .use(authMdl.handle())
-  .use(userRtr.register());
+  .use(sshRtr.register())
+  .use(vmessRtr.register());
 
 log.info('Semua konstruktor berhasil dimuat');
 

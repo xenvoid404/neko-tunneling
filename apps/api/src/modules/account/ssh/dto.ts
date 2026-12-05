@@ -17,18 +17,12 @@ export const CreateRequestSchema = z.strictObject({
     .toLowerCase()
     .min(3, 'password minimal 3 karakter')
     .max(20, 'password maksimal 20 karakter')
-    .refine((val) => /^[a-z0-9]+$/.test(val), { message: 'password hanya boleh berisi huruf kecil dan angka' })
-    .optional(),
+    .refine((val) => /^[a-z0-9]+$/.test(val), { message: 'password hanya boleh berisi huruf kecil dan angka' }),
   limitIp: z.coerce.number('limit ip harus berupa amgka').int().min(0, 'limit ip minimal 0').default(0),
-  limitQuota: z.coerce.number('limit kuota harus berupa amgka').int().min(0, 'limit quota minimal 0').optional(),
   expired: z.coerce.number('expired harus berupa angka').int().min(1, 'expired minimal 1 hari'),
 });
 
-export const TrialRequestSchema = z.strictObject({
-  expired: z.coerce.number('expired harus berupa angka').int().min(1, 'expired minimal 1 menit'),
-});
-
-export const SshResponseSchema = OkSchema(
+export const CreateResponseSchema = OkSchema(
   z.strictObject({
     isp: z.string(),
     city: z.string(),
@@ -47,13 +41,9 @@ export const SshResponseSchema = OkSchema(
       udpcustom: z.array(z.string()),
       udpgw: z.array(z.string()),
     }),
-    payload: z.strictObject({
-      cdn: z.string(),
-      withpath: z.string(),
-    }),
+    payload: z.string(),
   }),
 );
 
 export type CreateRequest = z.infer<typeof CreateRequestSchema>;
-export type TrialRequest = z.infer<typeof TrialRequestSchema>;
-export type SshResponse = z.infer<typeof SshResponseSchema>;
+export type CreateResponse = z.infer<typeof CreateResponseSchema>;

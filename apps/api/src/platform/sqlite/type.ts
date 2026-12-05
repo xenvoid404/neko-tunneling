@@ -2,5 +2,5 @@ import { z } from 'zod';
 
 import * as s from './schema';
 
-export type User = z.infer<typeof s.UserSchema>;
-export type NewUser = z.infer<typeof s.NewUserSchema>;
+export type Account = z.infer<typeof s.AccountSchema>;
+export type NewAccount = z.infer<typeof s.NewAccountSchema>;

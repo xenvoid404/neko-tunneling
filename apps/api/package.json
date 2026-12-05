@@ -7,8 +7,10 @@
     "#integration/*": "./src/integration/*.ts",
     "#lib/*": "./src/lib/*.ts",
     "#middleware": "./src/middleware/index.ts",
+    "#modules/account": "./src/modules/account/index.ts",
+    "#modules/account/ssh": "./src/modules/account/ssh/index.ts",
+    "#modules/account/vmess": "./src/modules/account/vmess/index.ts",
     "#modules/docs": "./src/modules/docs/index.ts",
-    "#modules/user": "./src/modules/user/index.ts",
     "#platform/sqlite": "./src/platform/sqlite/index.ts",
     "#platform/sqlite/*": "./src/platform/sqlite/*.ts",
     "#config": "./src/config.ts"

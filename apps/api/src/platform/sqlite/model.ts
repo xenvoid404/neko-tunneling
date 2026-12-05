@@ -1,7 +1,8 @@
 import { integer, sqliteTable, text } from 'drizzle-orm/sqlite-core';
 
-export const users = sqliteTable('users', {
+export const accounts = sqliteTable('accounts', {
   id: integer('id', { mode: 'number' }).primaryKey({ autoIncrement: true }).notNull(),
+  type: text('type', { enum: ['create', 'trial'] }).notNull(),
   protocol: text('protocol', { enum: ['ssh', 'vmess', 'vless', 'trojan'] }).notNull(),
   username: text('username').unique().notNull(),
   password: text('password').notNull(),
