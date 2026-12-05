@@ -144,7 +144,7 @@ export class XrayManager {
       param.set('path', path);
     }
 
-    return `vless://${password}@${hostname}:${port}?${param.toString}#${username}`;
+    return `vless://${password}@${hostname}:${port}?${param.toString()}#${username}`;
   }
   public makeTrojanLink({ hostname, port, username, password, net, path, isTls }: XrayMakeLink): string {
     const param = new URLSearchParams({
