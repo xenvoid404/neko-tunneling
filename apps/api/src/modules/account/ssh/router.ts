@@ -10,22 +10,39 @@ export class SshRouter {
 
   public register() {
     return new Elysia({ name: 'ssh-router', prefix: '/api/ssh' }).guard({ response: errorResponses }, (g) =>
-      g.post(
-        '/create',
-        async ({ body }): Promise<dto.CreateResponse> => {
-          const data = await this.sshSvc.create(body);
-          return { success: true, code: 'OK', message: 'ok', data };
-        },
-        {
-          body: dto.CreateRequestSchema,
-          response: { 200: dto.CreateResponseSchema },
-          detail: {
-            tags: ['Ssh'],
-            summary: 'Create Akun',
-            description: 'Buat akun ssh baru dengan masa aktif fleksibel',
+      g
+        .post(
+          '/create',
+          async ({ body }): Promise<dto.CreateResponse> => {
+            const data = await this.sshSvc.create(body);
+            return { success: true, code: 'OK', message: 'ok', data };
           },
-        },
-      ),
+          {
+            body: dto.CreateRequestSchema,
+            response: { 200: dto.CreateResponseSchema },
+            detail: {
+              tags: ['Ssh'],
+              summary: 'Create Akun',
+              description: 'Buat akun ssh baru dengan masa aktif fleksibel',
+            },
+          },
+        )
+        .post(
+          '/trial',
+          async ({ body }): Promise<dto.CreateResponse> => {
+            const data = await this.sshSvc.trial(body);
+            return { success: true, code: 'OK', message: 'ok', data };
+          },
+          {
+            body: dto.TrialRequestSchema,
+            response: { 200: dto.CreateResponseSchema },
+            detail: {
+              tags: ['Ssh'],
+              summary: 'Trial Akun',
+              description: 'Buat akun ssh trial dengan masa aktif menitan',
+            },
+          },
+        ),
     );
   }
 }

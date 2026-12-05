@@ -22,6 +22,10 @@ export const CreateRequestSchema = z.strictObject({
   expired: z.coerce.number('expired harus berupa angka').int().min(1, 'expired minimal 1 hari'),
 });
 
+export const TrialRequestSchema = z.strictObject({
+  expired: z.coerce.number('expired harus berupa angka').int().min(1, 'expired minimal 1 menit'),
+});
+
 export const CreateResponseSchema = OkSchema(
   z.strictObject({
     isp: z.string(),
@@ -46,4 +50,5 @@ export const CreateResponseSchema = OkSchema(
 );
 
 export type CreateRequest = z.infer<typeof CreateRequestSchema>;
+export type TrialRequest = z.infer<typeof TrialRequestSchema>;
 export type CreateResponse = z.infer<typeof CreateResponseSchema>;
