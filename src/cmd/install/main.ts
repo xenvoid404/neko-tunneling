@@ -15,6 +15,24 @@ class CheckRoot implements Step {
   }
 }
 
+class CheckArch implements Step {
+  public run(): void {
+    CliLogger.Info('Cek arsitektur CPU');
+    if (process.arch !== 'x64')
+      CliLogger.Die(`Arsitektur ${process.arch} tidak didukung. Script ini hanya untuk amd64.`);
+    CliLogger.Ok('Arsitektur CPU didukung');
+  }
+}
+
+class CheckVirt implements Step {
+  public async run(): Promise<void> {
+    CliLogger.Info('Cek jenis virtualisasi');
+    const virt = (await Bun.$`systemd-detect-virt`.nothrow().text()).trim();
+    if (virt !== 'kvm') CliLogger.Die(`Terdeteksi virtualisasi ${virt || 'none'}, hanya KVM yang didukung.`);
+    CliLogger.Ok('Virtualisasi didukung');
+  }
+}
+
 class Installer implements Step {
   constructor() {
     Bun.$.env({ ...Bun.env, DEBIAN_FRONTEND: 'noninteractive' });
@@ -22,7 +40,7 @@ class Installer implements Step {
 
   public async run(): Promise<void> {
     this.shutdown();
-    const steps: Step[] = [new CheckRoot()];
+    const steps: Step[] = [new CheckRoot(), new CheckVirt(), new CheckArch()];
 
     for (const step of steps) await step.run();
   }
