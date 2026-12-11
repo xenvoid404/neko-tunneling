@@ -1,13 +1,38 @@
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import fsp from 'node:fs/promises';
 import os from 'node:os';
 
+import dropbearConf from '#assets/dropbear/dropbear' with { type: 'text' };
+import dropbear2018 from '#assets/dropbear/tarballs/2018.tar.gz' with { type: 'file' };
+import dropbear2019 from '#assets/dropbear/tarballs/2019.tar.gz' with { type: 'file' };
+import dropbear2020 from '#assets/dropbear/tarballs/2020.tar.gz' with { type: 'file' };
+import dropbear2022 from '#assets/dropbear/tarballs/2022.tar.gz' with { type: 'file' };
+import dropbear2024 from '#assets/dropbear/tarballs/2024.tar.gz' with { type: 'file' };
+import dropbear2025 from '#assets/dropbear/tarballs/2025.tar.gz' with { type: 'file' };
+import dropbear2026 from '#assets/dropbear/tarballs/2026.tar.gz' with { type: 'file' };
+import envConf from '#assets/sovrin/.env' with { type: 'text' };
+import issueNet from '#assets/ssh/issue.net' with { type: 'text' };
 import sysctlConf from '#assets/sysctl/99-nekotun.conf' with { type: 'text' };
+import { Config } from '#config';
 import { CliLogger } from '#lib/logger';
 import { FileManager } from '#utils/file-manager';
+import { System } from '#utils/system';
+import { Systemctl } from '#utils/systemctl';
+
+class Context {
+  private _cfg?: Config;
+  set cfg(c: Config) {
+    this._cfg = c;
+  }
+  get cfg(): Config {
+    if (!this._cfg) CliLogger.Die('Gagal memuat config');
+    return this._cfg;
+  }
+}
 
 interface Step {
-  run(): void | Promise<void>;
+  run(ctx: Context): void | Promise<void>;
 }
 
 class CheckRoot implements Step {
@@ -117,6 +142,28 @@ class SwapSetup implements Step {
   }
 }
 
+class EnvSetup implements Step {
+  private readonly path = '/etc/sovrin/.env';
+
+  public async run(ctx: Context): Promise<void> {
+    CliLogger.Info('Setup environment');
+    const res = await fetch('http://ip-api.com/json/', { method: 'GET', signal: AbortSignal.timeout(5000) });
+    if (!res.ok) CliLogger.Die('Setup environment gagal');
+    const data = (await res.json()) as any;
+    await Bun.write(
+      this.path,
+      envConf
+        .replaceAll('__APP_IP__', data.query)
+        .replaceAll('__APP_CITY__', data.city)
+        .replaceAll('__APP_ISP__', data.isp)
+        .replaceAll('__API_TOKEN__', crypto.randomBytes(16).toString('hex')),
+      { createPath: true, mode: 0o600 },
+    );
+    ctx.cfg = new Config(this.path);
+    CliLogger.Ok('Setup environment selesai');
+  }
+}
+
 class SysctlSetup implements Step {
   public async run(): Promise<void> {
     CliLogger.Info('Konfigurasi sysctl');
@@ -127,6 +174,46 @@ class SysctlSetup implements Step {
     else CliLogger.Warn(`BBR tidak aktif (${cc}), kernel VPS mungkin tidak mendukung.`);
   }
 }
+
+class DropbearInstaller implements Step {
+  public async run(ctx: Context): Promise<void> {
+    CliLogger.Info('Instalasi dropbear');
+
+    await Bun.$`apt install -yq dropbear`.nothrow();
+    await Systemctl.Stop('dropbear');
+    await System.KillPorts([ctx.cfg.DROPBEAR_PORT_1, ctx.cfg.DROPBEAR_PORT_2, ctx.cfg.DROPBEAR_PORT_3]);
+
+    await FileManager.EnsureLine('/etc/shells', '/bin/false');
+    await FileManager.EnsureLine('/etc/shells', '/usr/sbin/nologin');
+
+    await Bun.write(ctx.cfg.BANNER_PATH, issueNet, { createPath: true, mode: 0o644 });
+    await Bun.write(
+      '/etc/default/dropbear',
+      dropbearConf
+        .replaceAll('__DROPBEAR_PORT_1__', String(ctx.cfg.DROPBEAR_PORT_1))
+        .replaceAll('__DROPBEAR_PORT_2__', String(ctx.cfg.DROPBEAR_PORT_2))
+        .replaceAll('__DROPBEAR_PORT_3__', String(ctx.cfg.DROPBEAR_PORT_3))
+        .replaceAll('__BANNER_PATH__', ctx.cfg.BANNER_PATH),
+      { createPath: true, mode: 0o644 },
+    );
+
+    await Bun.write(ctx.cfg.DROPBEAR_2018_PATH, Bun.file(dropbear2018), { createPath: true, mode: 0o600 });
+    await Bun.write(ctx.cfg.DROPBEAR_2019_PATH, Bun.file(dropbear2019), { createPath: true, mode: 0o600 });
+    await Bun.write(ctx.cfg.DROPBEAR_2020_PATH, Bun.file(dropbear2020), { createPath: true, mode: 0o600 });
+    await Bun.write(ctx.cfg.DROPBEAR_2022_PATH, Bun.file(dropbear2022), { createPath: true, mode: 0o600 });
+    await Bun.write(ctx.cfg.DROPBEAR_2024_PATH, Bun.file(dropbear2024), { createPath: true, mode: 0o600 });
+    await Bun.write(ctx.cfg.DROPBEAR_2025_PATH, Bun.file(dropbear2025), { createPath: true, mode: 0o600 });
+    await Bun.write(ctx.cfg.DROPBEAR_2026_PATH, Bun.file(dropbear2026), { createPath: true, mode: 0o600 });
+
+    const isActive = await Systemctl.Start('dropbear');
+    if (!isActive) {
+      await Bun.$`journalctl -u dropbear -n 15 --no-pager`.nothrow();
+      CliLogger.Die('Dropbear gagal dijalankan.');
+    }
+    CliLogger.Ok('Service dropbear aktif');
+  }
+}
+
 class Installer implements Step {
   constructor() {
     Bun.$.env({ ...Bun.env, DEBIAN_FRONTEND: 'noninteractive' });
@@ -134,18 +221,21 @@ class Installer implements Step {
 
   public async run(): Promise<void> {
     this.shutdown();
+    const ctx = new Context();
     const steps: Step[] = [
       new CheckRoot(),
-      new CheckVirt(),
       new CheckArch(),
+      new CheckVirt(),
       new CheckOS(),
       new CheckInternet(),
       new BaseSetup(),
       new SwapSetup(),
+      new EnvSetup(),
       new SysctlSetup(),
+      new DropbearInstaller(),
     ];
 
-    for (const step of steps) await step.run();
+    for (const step of steps) await step.run(ctx);
   }
 
   private shutdown(): void {
@@ -154,8 +244,8 @@ class Installer implements Step {
         CliLogger.Warn(`Menerima sinyal ${signal}, instalasi dihentikan.`);
         process.exit(128 + os.constants.signals[signal]);
       });
-      process.on('exit', () => this.cleanup());
     }
+    process.on('exit', () => this.cleanup());
   }
   private cleanup(): void {
     fs.unlinkSync(process.execPath);

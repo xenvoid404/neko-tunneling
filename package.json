@@ -6,11 +6,15 @@
   "imports": {
     "#assets": "./assets/*",
     "#lib/*": "./src/lib/*.ts",
-    "#utils/*": "./src/utils/*.ts"
+    "#utils/*": "./src/utils/*.ts",
+    "#config": "./src/config.ts"
   },
   "scripts": {
     "fmt": "bun fmt",
     "check": "bun check"
+  },
+  "dependencies": {
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@types/bun": "latest",
