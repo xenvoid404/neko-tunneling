@@ -1,4 +1,5 @@
 import fs from 'node:fs';
+import fsp from 'node:fs/promises';
 import os from 'node:os';
 
 import { CliLogger } from '#lib/logger';
@@ -79,6 +80,42 @@ class CheckInternet implements Step {
   }
 }
 
+class BaseSetup implements Step {
+  public async run(): Promise<void> {
+    CliLogger.Info('Konfigurasi dasar sistem');
+    await Bun.$`apt remove --purge -yq nginx apache2`.nothrow();
+    await Bun.$`apt update && apt upgrade -yq`.nothrow();
+    await Bun.$`apt install -yq curl vnstat wget screen build-essential software-properties-common`.nothrow();
+    await Bun.$`apt clean && apt autoremove -yq`.nothrow();
+    CliLogger.Ok('Setup dasar selesai');
+  }
+}
+
+class SwapSetup implements Step {
+  private readonly target = 2048;
+  private readonly tolerance = 16;
+
+  public async run(): Promise<void> {
+    CliLogger.Info('Konfigurasi swap memori');
+    const meminfo = await Bun.file('/proc/meminfo').text();
+    const currentMb = Math.floor(Number(meminfo.match(/^SwapTotal:\s+(\d+)/m)?.[1] ?? 0) / 1024);
+    const deficitMb = this.target - currentMb;
+    if (deficitMb > this.tolerance) await this.createSwapFile(deficitMb);
+    CliLogger.Ok('Swap memori berhasil diatur.');
+  }
+
+  private async createSwapFile(size: number): Promise<void> {
+    let file = '/swapfile';
+    for (let i = 2; await Bun.file(file).exists(); i++) file = `/swapfile${i}`;
+
+    await Bun.$`dd if=/dev/zero of=${file} bs=1M count=${size}`.nothrow();
+    await fsp.chmod(file, 0o600);
+    await Bun.$`mkswap ${file}`.nothrow();
+    await Bun.$`swapon ${file}`.nothrow();
+    await FileManager.EnsureLine('/etc/fstab', `${file} none swap sw 0 0`);
+  }
+}
+
 class Installer implements Step {
   constructor() {
     Bun.$.env({ ...Bun.env, DEBIAN_FRONTEND: 'noninteractive' });
@@ -86,7 +123,15 @@ class Installer implements Step {
 
   public async run(): Promise<void> {
     this.shutdown();
-    const steps: Step[] = [new CheckRoot(), new CheckVirt(), new CheckArch(), new CheckOS(), new CheckInternet()];
+    const steps: Step[] = [
+      new CheckRoot(),
+      new CheckVirt(),
+      new CheckArch(),
+      new CheckOS(),
+      new CheckInternet(),
+      new BaseSetup(),
+      new SwapSetup(),
+    ];
 
     for (const step of steps) await step.run();
   }
