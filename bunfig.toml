@@ -1,0 +1,12 @@
+[fmt]
+printWidth = 120
+singleQuote = true
+sortPackageJson = true
+jsdoc = true
+ignorePatterns = [".git/", "assets/", "node_modules/"]
+
+[fmt.sortImports]
+groups = ["builtin", "external", "internal", ["parent", "sibling", "index"]]
+
+[install]
+registry = "https://registry.npmjs.org"

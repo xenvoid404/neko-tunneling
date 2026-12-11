@@ -1,0 +1,17 @@
+{
+  "$schema": "https://www.schemastore.org/package.json",
+  "name": "Neko Tunneling",
+  "private": true,
+  "type": "module",
+  "imports": {
+    "#assets": "./assets/*"
+  },
+  "scripts": {
+    "fmt": "bun fmt",
+    "check": "bun check"
+  },
+  "devDependencies": {
+    "@types/bun": "latest",
+    "typescript": "^7"
+  }
+}

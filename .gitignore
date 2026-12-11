@@ -1,0 +1,25 @@
+# App Assets
+assets
+
+# Dependencies & Package Managers
+node_modules
+node_modules.bun
+
+# Environment & Local Secrets
+.env
+.env.*
+!.env.example
+
+# IDE & System Files
+.idea/
+.vscode/*
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+!.vscode/settings.json
+!.vscode/tasks.json
+!.vscode/launch.json
+!.vscode/extensions.json
+.DS_Store
+Thumbs.db
