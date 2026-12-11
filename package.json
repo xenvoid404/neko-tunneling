@@ -5,6 +5,7 @@
   "type": "module",
   "imports": {
     "#assets": "./assets/*",
+    "#lib/*": "./src/lib/*.ts",
     "#utils/*": "./src/utils/*.ts"
   },
   "scripts": {
