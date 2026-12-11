@@ -88,6 +88,16 @@ const ConfigSchema = z.object({
   SLOWDNS_KEY_PATH: z.string().min(1),
   SLOWDNS_PUB_PATH: z.string().min(1),
   SLOWDNS_PORT: z.coerce.number().int().positive().min(1).max(65535),
+  UDP_DIR: z.string().min(1),
+  UDP_CONF_PATH: z.string().min(1),
+  UDP_PORT: z.coerce.number().int().positive().min(1).max(65535),
+  UDP_EXCLUDE_PORT: z.string().min(1),
+  BADVPN_PORT_1: z.coerce.number().int().positive().min(1).max(65535),
+  BADVPN_PORT_2: z.coerce.number().int().positive().min(1).max(65535),
+  BADVPN_PORT_3: z.coerce.number().int().positive().min(1).max(65535),
+  BADVPN_PORT_4: z.coerce.number().int().positive().min(1).max(65535),
+  BADVPN_PORT_5: z.coerce.number().int().positive().min(1).max(65535),
+  BADVPN_PORT_6: z.coerce.number().int().positive().min(1).max(65535),
 });
 
 type ConfigType = z.infer<typeof ConfigSchema>;
@@ -179,6 +189,16 @@ export class Config implements ConfigType {
   declare readonly SLOWDNS_KEY_PATH: ConfigType['SLOWDNS_KEY_PATH'];
   declare readonly SLOWDNS_PUB_PATH: ConfigType['SLOWDNS_PUB_PATH'];
   declare readonly SLOWDNS_PORT: ConfigType['SLOWDNS_PORT'];
+  declare readonly UDP_DIR: ConfigType['UDP_DIR'];
+  declare readonly UDP_CONF_PATH: ConfigType['UDP_CONF_PATH'];
+  declare readonly UDP_PORT: ConfigType['UDP_PORT'];
+  declare readonly UDP_EXCLUDE_PORT: ConfigType['UDP_EXCLUDE_PORT'];
+  declare readonly BADVPN_PORT_1: ConfigType['BADVPN_PORT_1'];
+  declare readonly BADVPN_PORT_2: ConfigType['BADVPN_PORT_2'];
+  declare readonly BADVPN_PORT_3: ConfigType['BADVPN_PORT_3'];
+  declare readonly BADVPN_PORT_4: ConfigType['BADVPN_PORT_4'];
+  declare readonly BADVPN_PORT_5: ConfigType['BADVPN_PORT_5'];
+  declare readonly BADVPN_PORT_6: ConfigType['BADVPN_PORT_6'];
 
   constructor(private readonly path: string) {
     const raw = util.parseEnv(fs.readFileSync(this.path, 'utf-8')) as Record<string, string>;

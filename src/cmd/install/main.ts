@@ -17,6 +17,9 @@ import slowDnsSvc from '#assets/slowdns/slowdns.service' with { type: 'text' };
 import envConf from '#assets/sovrin/.env' with { type: 'text' };
 import issueNet from '#assets/ssh/issue.net' with { type: 'text' };
 import sysctlConf from '#assets/sysctl/99-nekotun.conf' with { type: 'text' };
+import udpCustomConf from '#assets/udp-custom/config.json.tpl' with { type: 'text' };
+import udpCustomBin from '#assets/udp-custom/udp-custom' with { type: 'file' };
+import udpCustomSvc from '#assets/udp-custom/udp-custom.service' with { type: 'text' };
 import websocketBin from '#assets/websocket/websocket' with { type: 'file' };
 import websocketSvc from '#assets/websocket/websocket.service' with { type: 'text' };
 import websocketYml from '#assets/websocket/websocket.yml' with { type: 'text' };
@@ -557,6 +560,36 @@ class SlowDnsInstaller implements Step {
   }
 }
 
+class UdpCustomInstaller implements Step {
+  public async run(ctx: Context): Promise<void> {
+    CliLogger.Info('Instalasi udp custom');
+    await Systemctl.Stop('udp-custom');
+    await System.KillPorts([ctx.cfg.UDP_PORT]);
+    await FileManager.ResetDir(ctx.cfg.UDP_DIR);
+    await Bun.write('/usr/local/sbin/udp-custom', Bun.file(udpCustomBin), { createPath: true, mode: 0o755 });
+    await Bun.write(ctx.cfg.UDP_CONF_PATH, udpCustomConf.replaceAll('__UDP_PORT__', String(ctx.cfg.UDP_PORT)), {
+      createPath: true,
+      mode: 0o644,
+    });
+    await Bun.write(
+      '/etc/systemd/system/udp-custom.service',
+      udpCustomSvc
+        .replaceAll('__UDP_CONF_PATH__', ctx.cfg.UDP_CONF_PATH)
+        .replaceAll('__UDP_EXCLUDE_PORT__', ctx.cfg.UDP_EXCLUDE_PORT),
+    );
+    await this.startSvc();
+    CliLogger.Ok('Service udp-custom aktif');
+  }
+
+  private async startSvc(): Promise<void> {
+    const isActive = await Systemctl.Start('udp-custom');
+    if (!isActive) {
+      await Bun.$`journalctl -u udp-custom -n 15 --no-pager`.nothrow();
+      CliLogger.Die('UDP Custom gagal dijalankan.');
+    }
+  }
+}
+
 class Installer implements Step {
   constructor() {
     Bun.$.env({ ...Bun.env, DEBIAN_FRONTEND: 'noninteractive' });
@@ -581,6 +614,7 @@ class Installer implements Step {
       new OvpnInstaller(),
       new WireproxyInstaller(),
       new SlowDnsInstaller(),
+      new UdpCustomInstaller(),
     ];
 
     for (const step of steps) await step.run(ctx);
