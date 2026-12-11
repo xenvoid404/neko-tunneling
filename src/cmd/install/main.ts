@@ -11,6 +11,7 @@ import dropbear2022 from '#assets/dropbear/tarballs/2022.tar.gz' with { type: 'f
 import dropbear2024 from '#assets/dropbear/tarballs/2024.tar.gz' with { type: 'file' };
 import dropbear2025 from '#assets/dropbear/tarballs/2025.tar.gz' with { type: 'file' };
 import dropbear2026 from '#assets/dropbear/tarballs/2026.tar.gz' with { type: 'file' };
+import openvpnConf from '#assets/openvpn/openvpn.conf' with { type: 'text' };
 import envConf from '#assets/sovrin/.env' with { type: 'text' };
 import issueNet from '#assets/ssh/issue.net' with { type: 'text' };
 import sysctlConf from '#assets/sysctl/99-nekotun.conf' with { type: 'text' };
@@ -163,9 +164,18 @@ class EnvSetup implements Step {
 
   public async run(ctx: Context): Promise<void> {
     CliLogger.Info('Setup environment');
+    const data = await this.getInfo();
+    await this.writeFile(data);
+    ctx.cfg = new Config(this.path);
+    CliLogger.Ok('Setup environment selesai');
+  }
+
+  private async getInfo(): Promise<any> {
     const res = await fetch('http://ip-api.com/json/', { method: 'GET', signal: AbortSignal.timeout(5000) });
     if (!res.ok) CliLogger.Die('Setup environment gagal');
-    const data = (await res.json()) as any;
+    return (await res.json()) as any;
+  }
+  private async writeFile(data: any): Promise<void> {
     await Bun.write(
       this.path,
       envConf
@@ -175,8 +185,6 @@ class EnvSetup implements Step {
         .replaceAll('__API_TOKEN__', crypto.randomBytes(16).toString('hex')),
       { createPath: true, mode: 0o600 },
     );
-    ctx.cfg = new Config(this.path);
-    CliLogger.Ok('Setup environment selesai');
   }
 }
 
@@ -194,15 +202,19 @@ class SysctlSetup implements Step {
 class DropbearInstaller implements Step {
   public async run(ctx: Context): Promise<void> {
     CliLogger.Info('Instalasi dropbear');
-
     await Bun.$`apt install -yq dropbear`.nothrow();
     await Systemctl.Stop('dropbear');
     await System.KillPorts([ctx.cfg.DROPBEAR_PORT_1, ctx.cfg.DROPBEAR_PORT_2, ctx.cfg.DROPBEAR_PORT_3]);
-
     await FileManager.EnsureLine('/etc/shells', '/bin/false');
     await FileManager.EnsureLine('/etc/shells', '/usr/sbin/nologin');
-
     await Bun.write(ctx.cfg.BANNER_PATH, issueNet, { createPath: true, mode: 0o644 });
+    await this.writeConf(ctx);
+    await this.writeCache(ctx);
+    await this.startSvc();
+    CliLogger.Ok('Service dropbear aktif');
+  }
+
+  private async writeConf(ctx: Context): Promise<void> {
     await Bun.write(
       '/etc/default/dropbear',
       dropbearConf
@@ -212,7 +224,8 @@ class DropbearInstaller implements Step {
         .replaceAll('__BANNER_PATH__', ctx.cfg.BANNER_PATH),
       { createPath: true, mode: 0o644 },
     );
-
+  }
+  private async writeCache(ctx: Context): Promise<void> {
     await Bun.write(ctx.cfg.DROPBEAR_2018_PATH, Bun.file(dropbear2018), { createPath: true, mode: 0o600 });
     await Bun.write(ctx.cfg.DROPBEAR_2019_PATH, Bun.file(dropbear2019), { createPath: true, mode: 0o600 });
     await Bun.write(ctx.cfg.DROPBEAR_2020_PATH, Bun.file(dropbear2020), { createPath: true, mode: 0o600 });
@@ -220,24 +233,29 @@ class DropbearInstaller implements Step {
     await Bun.write(ctx.cfg.DROPBEAR_2024_PATH, Bun.file(dropbear2024), { createPath: true, mode: 0o600 });
     await Bun.write(ctx.cfg.DROPBEAR_2025_PATH, Bun.file(dropbear2025), { createPath: true, mode: 0o600 });
     await Bun.write(ctx.cfg.DROPBEAR_2026_PATH, Bun.file(dropbear2026), { createPath: true, mode: 0o600 });
-
+  }
+  private async startSvc(): Promise<void> {
     const isActive = await Systemctl.Start('dropbear');
     if (!isActive) {
       await Bun.$`journalctl -u dropbear -n 15 --no-pager`.nothrow();
       CliLogger.Die('Dropbear gagal dijalankan.');
     }
-    CliLogger.Ok('Service dropbear aktif');
   }
 }
 
 class WebsocketInstaller implements Step {
   public async run(ctx: Context): Promise<void> {
     CliLogger.Info('Instalasi proxy websocket');
-
     await Systemctl.Stop('websocket');
     await System.KillPorts([ctx.cfg.WEBSOCKET_DROPBEAR_PORT, ctx.cfg.WEBSOCKET_OPENSSH_PORT]);
-
     await Bun.write('/usr/local/sbin/websocket', Bun.file(websocketBin), { createPath: true, mode: 0o755 });
+    await this.writeConf(ctx);
+    await Bun.write('/etc/systemd/system/websocket.service', websocketSvc);
+    await this.startSvc();
+    CliLogger.Ok('Service websocket aktif');
+  }
+
+  private async writeConf(ctx: Context): Promise<void> {
     await Bun.write(
       '/usr/local/sbin/websocket.yml',
       websocketYml
@@ -247,22 +265,35 @@ class WebsocketInstaller implements Step {
         .replaceAll('__WEBSOCKET_OPENSSH_PORT__', String(ctx.cfg.WEBSOCKET_OPENSSH_PORT)),
       { createPath: true, mode: 0o600 },
     );
-    await Bun.write('/etc/systemd/system/websocket.service', websocketSvc);
-
+  }
+  private async startSvc(): Promise<void> {
     const isActive = await Systemctl.Start('websocket');
     if (!isActive) {
       await Bun.$`journalctl -u websocket -n 15 --no-pager`.nothrow();
       CliLogger.Die('Proxy Websocket gagal dijalankan.');
     }
-    CliLogger.Ok('Service websocket aktif');
   }
 }
 
 class XrayInstaller implements Step {
   public async run(ctx: Context): Promise<void> {
     CliLogger.Info('Instalasi xray');
-
     await Systemctl.Stop('xray');
+    await this.killSvc(ctx);
+    await this.resetDir(ctx);
+    await this.writeVmessConf(ctx);
+    await this.writeVlessConf(ctx);
+    await this.writeTrojanConf(ctx);
+    await this.writeOtherConf(ctx);
+    await Bun.write(`${ctx.cfg.XRAY_ASSETS_DIR}/geoip.dat`, Bun.file(xrayGeoip), { mode: 0o644 });
+    await Bun.write(`${ctx.cfg.XRAY_ASSETS_DIR}/geosite.dat`, Bun.file(xrayGeosite), { mode: 0o644 });
+    await Bun.write('/usr/local/sbin/xray', Bun.file(xrayBin), { mode: 0o755 });
+    await Bun.write('/etc/systemd/system/xray.service', xraySvc.replaceAll('__XRAY_CONF_DIR__', ctx.cfg.XRAY_CONF_DIR));
+    await this.startSvc();
+    CliLogger.Ok('Service xray aktif');
+  }
+
+  private async killSvc(ctx: Context): Promise<void> {
     await System.KillPorts([
       ctx.cfg.XRAY_API_PORT,
       ctx.cfg.VMESS_WS_PORT,
@@ -275,17 +306,13 @@ class XrayInstaller implements Step {
       ctx.cfg.TROJAN_HU_PORT,
       ctx.cfg.TROJAN_GRPC_PORT,
     ]);
-
+  }
+  private async resetDir(ctx: Context): Promise<void> {
     await FileManager.ResetDir(ctx.cfg.XRAY_CONF_DIR);
     await FileManager.ResetDir(ctx.cfg.XRAY_ASSETS_DIR);
     await FileManager.ResetDir(ctx.cfg.XRAY_LOG_DIR);
-
-    await Bun.write(ctx.cfg.XRAY_LOG_PATH, xrayLogConf.replaceAll('__XRAY_LOG_DIR__', ctx.cfg.XRAY_LOG_DIR), {
-      mode: 0o640,
-    });
-    await Bun.write(ctx.cfg.XRAY_API_PATH, xrayApiConf.replaceAll('__XRAY_API_PORT__', String(ctx.cfg.XRAY_API_PORT)), {
-      mode: 0o640,
-    });
+  }
+  private async writeVmessConf(ctx: Context): Promise<void> {
     await Bun.write(
       ctx.cfg.XRAY_VMESS_PATH,
       xrayVmessConf
@@ -301,6 +328,8 @@ class XrayInstaller implements Step {
         .replaceAll('__VMESS_GRPC_TAG__', ctx.cfg.VMESS_GRPC_TAG),
       { mode: 0o640 },
     );
+  }
+  private async writeVlessConf(ctx: Context): Promise<void> {
     await Bun.write(
       ctx.cfg.XRAY_VLESS_PATH,
       xrayVlessConf
@@ -316,6 +345,8 @@ class XrayInstaller implements Step {
         .replaceAll('__VLESS_GRPC_TAG__', ctx.cfg.VLESS_GRPC_TAG),
       { mode: 0o640 },
     );
+  }
+  private async writeTrojanConf(ctx: Context): Promise<void> {
     await Bun.write(
       ctx.cfg.XRAY_TROJAN_PATH,
       xrayTrojanConf
@@ -331,6 +362,14 @@ class XrayInstaller implements Step {
         .replaceAll('__TROJAN_GRPC_TAG__', ctx.cfg.TROJAN_GRPC_TAG),
       { mode: 0o640 },
     );
+  }
+  private async writeOtherConf(ctx: Context): Promise<void> {
+    await Bun.write(ctx.cfg.XRAY_LOG_PATH, xrayLogConf.replaceAll('__XRAY_LOG_DIR__', ctx.cfg.XRAY_LOG_DIR), {
+      mode: 0o640,
+    });
+    await Bun.write(ctx.cfg.XRAY_API_PATH, xrayApiConf.replaceAll('__XRAY_API_PORT__', String(ctx.cfg.XRAY_API_PORT)), {
+      mode: 0o640,
+    });
     await Bun.write(
       ctx.cfg.XRAY_OUTBOUNDS_PATH,
       xrayOutboundsConf.replaceAll('__WIREPROXY_PORT__', String(ctx.cfg.WIREPROXY_PORT)),
@@ -339,19 +378,77 @@ class XrayInstaller implements Step {
     await Bun.write(ctx.cfg.XRAY_POLICY_PATH, xrayPolicyConf, { mode: 0o640 });
     await Bun.write(ctx.cfg.XRAY_ROUTING_PATH, xrayRoutingConf, { mode: 0o640 });
     await Bun.write(ctx.cfg.XRAY_STATS_PATH, xrayStatsConf, { mode: 0o640 });
-
-    await Bun.write(`${ctx.cfg.XRAY_ASSETS_DIR}/geoip.dat`, Bun.file(xrayGeoip), { mode: 0o644 });
-    await Bun.write(`${ctx.cfg.XRAY_ASSETS_DIR}/geosite.dat`, Bun.file(xrayGeosite), { mode: 0o644 });
-
-    await Bun.write('/usr/local/sbin/xray', Bun.file(xrayBin), { mode: 0o755 });
-    await Bun.write('/etc/systemd/system/xray.service', xraySvc.replaceAll('__XRAY_CONF_DIR__', ctx.cfg.XRAY_CONF_DIR));
-
+  }
+  private async startSvc(): Promise<void> {
     const isActive = await Systemctl.Start('xray');
     if (!isActive) {
       await Bun.$`journalctl -u xray -n 15 --no-pager`.nothrow();
       CliLogger.Die('Xray gagal dijalankan.');
     }
-    CliLogger.Ok('Service xray aktif');
+  }
+}
+
+class OvpnInstaller implements Step {
+  public async run(ctx: Context): Promise<void> {
+    CliLogger.Info('Instalasi OpenVPN');
+    await Bun.$`apt install -yq openvpn`.nothrow();
+    const instances = this.getInstances(ctx);
+    for (const { name } of instances) await Systemctl.Stop(`openvpn-server@${name}`);
+    await System.KillPorts([ctx.cfg.OVPN_TCP_PORT, ctx.cfg.OVPN_UDP_PORT]);
+    await this.generatePki(ctx);
+    const plugin = await this.findPamPlugin();
+    for (const { name, proto, port, subnet } of instances) {
+      await this.writeConf(ctx, name, port, proto, subnet, plugin);
+      await this.startSvc(name);
+      CliLogger.Ok(`Service openvpn-server@${name} aktif`);
+    }
+  }
+
+  private getInstances(ctx: Context): { name: string; proto: string; port: number; subnet: string }[] {
+    return [
+      { name: 'tcp', proto: 'tcp', port: ctx.cfg.OVPN_TCP_PORT, subnet: ctx.cfg.OVPN_TCP_SUBNET },
+      { name: 'udp', proto: 'udp', port: ctx.cfg.OVPN_UDP_PORT, subnet: ctx.cfg.OVPN_UDP_SUBNET },
+    ];
+  }
+  private async generatePki(ctx: Context): Promise<void> {
+    await Bun.write(ctx.cfg.OVPN_SERVER_EXT_PATH, 'extendedKeyUsage=serverAuth\n');
+    await Bun.$`openssl req -x509 -newkey rsa:2048 -nodes -days 3650 -keyout ${ctx.cfg.OVPN_CA_KEY_PATH} -out ${ctx.cfg.OVPN_CA_CERT_PATH} -subj /C=US/ST=Dragon/L=Butterfly/O=ShadowBan/CN=Nekotun-OVPN-CA`.nothrow();
+    await Bun.$`openssl req -newkey rsa:2048 -nodes -keyout ${ctx.cfg.OVPN_SERVER_KEY_PATH} -out ${ctx.cfg.OVPN_SERVER_CSR_PATH} -subj /C=US/ST=Dragon/L=Butterfly/O=ShadowBan/CN=Nekotun-OVPN-Server`.nothrow();
+    await Bun.$`openssl x509 -req -in ${ctx.cfg.OVPN_SERVER_CSR_PATH} -CA ${ctx.cfg.OVPN_CA_CERT_PATH} -CAkey ${ctx.cfg.OVPN_CA_KEY_PATH} -CAcreateserial -out ${ctx.cfg.OVPN_SERVER_CERT_PATH} -days 3650 -extfile ${ctx.cfg.OVPN_SERVER_EXT_PATH}`.nothrow();
+    await Bun.$`openssl dhparam -out ${ctx.cfg.OVPN_DH_PEM_PATH} 2048`.nothrow();
+    for (const file of [ctx.cfg.OVPN_CA_KEY_PATH, ctx.cfg.OVPN_SERVER_KEY_PATH]) await fsp.chmod(file, 0o600);
+    for (const file of [ctx.cfg.OVPN_SERVER_CSR_PATH, ctx.cfg.OVPN_SERVER_EXT_PATH])
+      await fsp.rm(file, { force: true });
+  }
+  private async findPamPlugin(): Promise<string> {
+    const files = await Bun.$`dpkg -L openvpn`.text();
+    const path = files.split('\n').find((file) => file.endsWith('openvpn-plugin-auth-pam.so'));
+    if (path) return path;
+    return CliLogger.Die('Plugin PAM OpenVPN tidak ditemukan.');
+  }
+  private async writeConf(
+    ctx: Context,
+    name: string,
+    port: number,
+    proto: string,
+    subnet: string,
+    plugin: string,
+  ): Promise<void> {
+    await Bun.write(
+      `${ctx.cfg.OVPN_SERVER_DIR}/${name}.conf`,
+      openvpnConf
+        .replaceAll('__PORT__', String(port))
+        .replaceAll('__PROTO__', proto)
+        .replaceAll('__SUBNET__', subnet)
+        .replaceAll('__PLUGIN__', plugin),
+    );
+  }
+  private async startSvc(name: string): Promise<void> {
+    const isActive = await Systemctl.Start(`openvpn-server@${name}`);
+    if (!isActive) {
+      await Bun.$`journalctl -u openvpn-server@${name} -n 15 --no-pager`.nothrow();
+      CliLogger.Die(`OpenVPN ${name} gagal dijalankan.`);
+    }
   }
 }
 
@@ -376,6 +473,7 @@ class Installer implements Step {
       new DropbearInstaller(),
       new WebsocketInstaller(),
       new XrayInstaller(),
+      new OvpnInstaller(),
     ];
 
     for (const step of steps) await step.run(ctx);

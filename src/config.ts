@@ -69,6 +69,18 @@ const ConfigSchema = z.object({
   TROJAN_GRPC_PORT: z.coerce.number().int().positive().min(1).max(65535),
   TROJAN_GRPC_PATH: z.string().min(1),
   TROJAN_GRPC_TAG: z.string().min(1),
+  OVPN_SERVER_DIR: z.string().min(1),
+  OVPN_SERVER_EXT_PATH: z.string().min(1),
+  OVPN_SERVER_KEY_PATH: z.string().min(1),
+  OVPN_SERVER_CSR_PATH: z.string().min(1),
+  OVPN_SERVER_CERT_PATH: z.string().min(1),
+  OVPN_CA_KEY_PATH: z.string().min(1),
+  OVPN_CA_CERT_PATH: z.string().min(1),
+  OVPN_DH_PEM_PATH: z.string().min(1),
+  OVPN_TCP_PORT: z.coerce.number().int().positive().min(1).max(65535),
+  OVPN_UDP_PORT: z.coerce.number().int().positive().min(1).max(65535),
+  OVPN_TCP_SUBNET: z.string().min(1),
+  OVPN_UDP_SUBNET: z.string().min(1),
   WIREPROXY_PORT: z.coerce.number().int().positive().min(1).max(65535),
 });
 
@@ -142,6 +154,18 @@ export class Config implements ConfigType {
   declare readonly TROJAN_GRPC_PORT: ConfigType['TROJAN_GRPC_PORT'];
   declare readonly TROJAN_GRPC_PATH: ConfigType['TROJAN_GRPC_PATH'];
   declare readonly TROJAN_GRPC_TAG: ConfigType['TROJAN_GRPC_TAG'];
+  declare readonly OVPN_SERVER_DIR: ConfigType['OVPN_SERVER_DIR'];
+  declare readonly OVPN_SERVER_EXT_PATH: ConfigType['OVPN_SERVER_EXT_PATH'];
+  declare readonly OVPN_SERVER_KEY_PATH: ConfigType['OVPN_SERVER_KEY_PATH'];
+  declare readonly OVPN_SERVER_CSR_PATH: ConfigType['OVPN_SERVER_CSR_PATH'];
+  declare readonly OVPN_SERVER_CERT_PATH: ConfigType['OVPN_SERVER_CERT_PATH'];
+  declare readonly OVPN_CA_KEY_PATH: ConfigType['OVPN_CA_KEY_PATH'];
+  declare readonly OVPN_CA_CERT_PATH: ConfigType['OVPN_CA_CERT_PATH'];
+  declare readonly OVPN_DH_PEM_PATH: ConfigType['OVPN_CA_CERT_PATH'];
+  declare readonly OVPN_TCP_PORT: ConfigType['OVPN_TCP_PORT'];
+  declare readonly OVPN_UDP_PORT: ConfigType['OVPN_UDP_PORT'];
+  declare readonly OVPN_TCP_SUBNET: ConfigType['OVPN_TCP_SUBNET'];
+  declare readonly OVPN_UDP_SUBNET: ConfigType['OVPN_UDP_SUBNET'];
   declare readonly WIREPROXY_PORT: ConfigType['WIREPROXY_PORT'];
 
   constructor(private readonly path: string) {
