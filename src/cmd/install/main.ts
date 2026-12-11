@@ -3,6 +3,8 @@ import fs from 'node:fs';
 import fsp from 'node:fs/promises';
 import os from 'node:os';
 
+import badVpnUdpgwBin from '#assets/badvpn/badvpn-udpgw' with { type: 'file' };
+import badVpnUdpgwSvc from '#assets/badvpn/badvpn-udpgw.service' with { type: 'text' };
 import dropbearConf from '#assets/dropbear/dropbear' with { type: 'text' };
 import dropbear2018 from '#assets/dropbear/tarballs/2018.tar.gz' with { type: 'file' };
 import dropbear2019 from '#assets/dropbear/tarballs/2019.tar.gz' with { type: 'file' };
@@ -590,6 +592,32 @@ class UdpCustomInstaller implements Step {
   }
 }
 
+class BadvpnInstaller implements Step {
+  public async run(ctx: Context): Promise<void> {
+    CliLogger.Info('Instalasi badvpn udpgw');
+
+    await Systemctl.Stop('badvpn-udpgw');
+    await System.KillPorts([
+      ctx.cfg.BADVPN_PORT_1,
+      ctx.cfg.BADVPN_PORT_2,
+      ctx.cfg.BADVPN_PORT_3,
+      ctx.cfg.BADVPN_PORT_4,
+      ctx.cfg.BADVPN_PORT_5,
+      ctx.cfg.BADVPN_PORT_6,
+    ]);
+
+    await Bun.write('/usr/local/sbin/badvpn-udpgw', Bun.file(badVpnUdpgwBin), { createPath: true, mode: 0o755 });
+    await Bun.write('/etc/systemd/system/badvpn-udpgw.service', badVpnUdpgwSvc);
+
+    const isActive = await Systemctl.Start('badvpn-udpgw');
+    if (!isActive) {
+      await Bun.$`journalctl -u badvpn-udpgw -n 15 --no-pager`.nothrow();
+      CliLogger.Die('Badvpn UDPGW gagal dijalankan.');
+    }
+    CliLogger.Ok('Service badvpn-udpgw aktif');
+  }
+}
+
 class Installer implements Step {
   constructor() {
     Bun.$.env({ ...Bun.env, DEBIAN_FRONTEND: 'noninteractive' });
@@ -615,6 +643,7 @@ class Installer implements Step {
       new WireproxyInstaller(),
       new SlowDnsInstaller(),
       new UdpCustomInstaller(),
+      new BadvpnInstaller(),
     ];
 
     for (const step of steps) await step.run(ctx);
