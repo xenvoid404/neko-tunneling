@@ -17,6 +17,19 @@ import sysctlConf from '#assets/sysctl/99-nekotun.conf' with { type: 'text' };
 import websocketBin from '#assets/websocket/websocket' with { type: 'file' };
 import websocketSvc from '#assets/websocket/websocket.service' with { type: 'text' };
 import websocketYml from '#assets/websocket/websocket.yml' with { type: 'text' };
+import xrayLogConf from '#assets/xray/000-log.json.tpl' with { type: 'text' };
+import xrayApiConf from '#assets/xray/001-api.json.tpl' with { type: 'text' };
+import xrayVmessConf from '#assets/xray/002-vmess.json.tpl' with { type: 'text' };
+import xrayVlessConf from '#assets/xray/003-vless.json.tpl' with { type: 'text' };
+import xrayTrojanConf from '#assets/xray/004-trojan.json.tpl' with { type: 'text' };
+import xrayOutboundsConf from '#assets/xray/005-outbounds.json.tpl' with { type: 'text' };
+import xrayPolicyConf from '#assets/xray/006-policy.json.tpl' with { type: 'text' };
+import xrayRoutingConf from '#assets/xray/007-routing.json.tpl' with { type: 'text' };
+import xrayStatsConf from '#assets/xray/008-stats.json.tpl' with { type: 'text' };
+import xrayGeoip from '#assets/xray/geoip.dat' with { type: 'file' };
+import xrayGeosite from '#assets/xray/geosite.dat' with { type: 'file' };
+import xrayBin from '#assets/xray/xray' with { type: 'file' };
+import xraySvc from '#assets/xray/xray.service' with { type: 'text' };
 import { Config } from '#config';
 import { CliLogger } from '#lib/logger';
 import { FileManager } from '#utils/file-manager';
@@ -245,6 +258,103 @@ class WebsocketInstaller implements Step {
   }
 }
 
+class XrayInstaller implements Step {
+  public async run(ctx: Context): Promise<void> {
+    CliLogger.Info('Instalasi xray');
+
+    await Systemctl.Stop('xray');
+    await System.KillPorts([
+      ctx.cfg.XRAY_API_PORT,
+      ctx.cfg.VMESS_WS_PORT,
+      ctx.cfg.VMESS_HU_PORT,
+      ctx.cfg.VMESS_GRPC_PORT,
+      ctx.cfg.VLESS_WS_PORT,
+      ctx.cfg.VLESS_HU_PORT,
+      ctx.cfg.VLESS_GRPC_PORT,
+      ctx.cfg.TROJAN_WS_PORT,
+      ctx.cfg.TROJAN_HU_PORT,
+      ctx.cfg.TROJAN_GRPC_PORT,
+    ]);
+
+    await FileManager.ResetDir(ctx.cfg.XRAY_CONF_DIR);
+    await FileManager.ResetDir(ctx.cfg.XRAY_ASSETS_DIR);
+    await FileManager.ResetDir(ctx.cfg.XRAY_LOG_DIR);
+
+    await Bun.write(ctx.cfg.XRAY_LOG_PATH, xrayLogConf.replaceAll('__XRAY_LOG_DIR__', ctx.cfg.XRAY_LOG_DIR), {
+      mode: 0o640,
+    });
+    await Bun.write(ctx.cfg.XRAY_API_PATH, xrayApiConf.replaceAll('__XRAY_API_PORT__', String(ctx.cfg.XRAY_API_PORT)), {
+      mode: 0o640,
+    });
+    await Bun.write(
+      ctx.cfg.XRAY_VMESS_PATH,
+      xrayVmessConf
+        .replaceAll('__UUID__', Bun.randomUUIDv7())
+        .replaceAll('__VMESS_WS_PORT__', String(ctx.cfg.VMESS_WS_PORT))
+        .replaceAll('__VMESS_WS_PATH__', ctx.cfg.VMESS_WS_PATH)
+        .replaceAll('__VMESS_WS_TAG__', ctx.cfg.VMESS_WS_TAG)
+        .replaceAll('__VMESS_HU_PORT__', String(ctx.cfg.VMESS_HU_PORT))
+        .replaceAll('__VMESS_HU_PATH__', ctx.cfg.VMESS_HU_PATH)
+        .replaceAll('__VMESS_HU_TAG__', ctx.cfg.VMESS_HU_TAG)
+        .replaceAll('__VMESS_GRPC_PORT__', String(ctx.cfg.VMESS_GRPC_PORT))
+        .replaceAll('__VMESS_GRPC_PATH__', ctx.cfg.VMESS_GRPC_PATH)
+        .replaceAll('__VMESS_GRPC_TAG__', ctx.cfg.VMESS_GRPC_TAG),
+      { mode: 0o640 },
+    );
+    await Bun.write(
+      ctx.cfg.XRAY_VLESS_PATH,
+      xrayVlessConf
+        .replaceAll('__UUID__', Bun.randomUUIDv7())
+        .replaceAll('__VLESS_WS_PORT__', String(ctx.cfg.VLESS_WS_PORT))
+        .replaceAll('__VLESS_WS_PATH__', ctx.cfg.VLESS_WS_PATH)
+        .replaceAll('__VLESS_WS_TAG__', ctx.cfg.VLESS_WS_TAG)
+        .replaceAll('__VLESS_HU_PORT__', String(ctx.cfg.VLESS_HU_PORT))
+        .replaceAll('__VLESS_HU_PATH__', ctx.cfg.VLESS_HU_PATH)
+        .replaceAll('__VLESS_HU_TAG__', ctx.cfg.VLESS_HU_TAG)
+        .replaceAll('__VLESS_GRPC_PORT__', String(ctx.cfg.VLESS_GRPC_PORT))
+        .replaceAll('__VLESS_GRPC_PATH__', ctx.cfg.VLESS_GRPC_PATH)
+        .replaceAll('__VLESS_GRPC_TAG__', ctx.cfg.VLESS_GRPC_TAG),
+      { mode: 0o640 },
+    );
+    await Bun.write(
+      ctx.cfg.XRAY_TROJAN_PATH,
+      xrayTrojanConf
+        .replaceAll('__UUID__', Bun.randomUUIDv7())
+        .replaceAll('__TROJAN_WS_PORT__', String(ctx.cfg.TROJAN_WS_PORT))
+        .replaceAll('__TROJAN_WS_PATH__', ctx.cfg.TROJAN_WS_PATH)
+        .replaceAll('__TROJAN_WS_TAG__', ctx.cfg.TROJAN_WS_TAG)
+        .replaceAll('__TROJAN_HU_PORT__', String(ctx.cfg.TROJAN_HU_PORT))
+        .replaceAll('__TROJAN_HU_PATH__', ctx.cfg.TROJAN_HU_PATH)
+        .replaceAll('__TROJAN_HU_TAG__', ctx.cfg.TROJAN_HU_TAG)
+        .replaceAll('__TROJAN_GRPC_PORT__', String(ctx.cfg.TROJAN_GRPC_PORT))
+        .replaceAll('__TROJAN_GRPC_PATH__', ctx.cfg.TROJAN_GRPC_PATH)
+        .replaceAll('__TROJAN_GRPC_TAG__', ctx.cfg.TROJAN_GRPC_TAG),
+      { mode: 0o640 },
+    );
+    await Bun.write(
+      ctx.cfg.XRAY_OUTBOUNDS_PATH,
+      xrayOutboundsConf.replaceAll('__WIREPROXY_PORT__', String(ctx.cfg.WIREPROXY_PORT)),
+      { mode: 0o640 },
+    );
+    await Bun.write(ctx.cfg.XRAY_POLICY_PATH, xrayPolicyConf, { mode: 0o640 });
+    await Bun.write(ctx.cfg.XRAY_ROUTING_PATH, xrayRoutingConf, { mode: 0o640 });
+    await Bun.write(ctx.cfg.XRAY_STATS_PATH, xrayStatsConf, { mode: 0o640 });
+
+    await Bun.write(`${ctx.cfg.XRAY_ASSETS_DIR}/geoip.dat`, Bun.file(xrayGeoip), { mode: 0o644 });
+    await Bun.write(`${ctx.cfg.XRAY_ASSETS_DIR}/geosite.dat`, Bun.file(xrayGeosite), { mode: 0o644 });
+
+    await Bun.write('/usr/local/sbin/xray', Bun.file(xrayBin), { mode: 0o755 });
+    await Bun.write('/etc/systemd/system/xray.service', xraySvc.replaceAll('__XRAY_CONF_DIR__', ctx.cfg.XRAY_CONF_DIR));
+
+    const isActive = await Systemctl.Start('xray');
+    if (!isActive) {
+      await Bun.$`journalctl -u xray -n 15 --no-pager`.nothrow();
+      CliLogger.Die('Xray gagal dijalankan.');
+    }
+    CliLogger.Ok('Service xray aktif');
+  }
+}
+
 class Installer implements Step {
   constructor() {
     Bun.$.env({ ...Bun.env, DEBIAN_FRONTEND: 'noninteractive' });
@@ -265,6 +375,7 @@ class Installer implements Step {
       new SysctlSetup(),
       new DropbearInstaller(),
       new WebsocketInstaller(),
+      new XrayInstaller(),
     ];
 
     for (const step of steps) await step.run(ctx);

@@ -7,4 +7,8 @@ export class FileManager {
     if (text.split('\n').includes(line)) return;
     await fsp.appendFile(dest, `${text === '' || text.endsWith('\n') ? '' : '\n'}${line}\n`);
   }
+  public static async ResetDir(dir: string): Promise<void> {
+    await fsp.rm(dir, { recursive: true, force: true });
+    await fsp.mkdir(dir, { recursive: true });
+  }
 }

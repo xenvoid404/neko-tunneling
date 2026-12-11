@@ -29,6 +29,47 @@ const ConfigSchema = z.object({
   OPENSSH_PORT_1: z.coerce.number().int().positive().min(1).max(65535),
   WEBSOCKET_DROPBEAR_PORT: z.coerce.number().int().positive().min(1).max(65535),
   WEBSOCKET_OPENSSH_PORT: z.coerce.number().int().positive().min(1).max(65535),
+  XRAY_CONF_DIR: z.string().min(1),
+  XRAY_ASSETS_DIR: z.string().min(1),
+  XRAY_LOG_DIR: z.string().min(1),
+  XRAY_API_PORT: z.coerce.number().int().positive().min(1).max(65535),
+  XRAY_LOG_PATH: z.string().min(1),
+  XRAY_API_PATH: z.string().min(1),
+  XRAY_VMESS_PATH: z.string().min(1),
+  XRAY_VLESS_PATH: z.string().min(1),
+  XRAY_TROJAN_PATH: z.string().min(1),
+  XRAY_OUTBOUNDS_PATH: z.string().min(1),
+  XRAY_POLICY_PATH: z.string().min(1),
+  XRAY_ROUTING_PATH: z.string().min(1),
+  XRAY_STATS_PATH: z.string().min(1),
+  VMESS_WS_PORT: z.coerce.number().int().positive().min(1).max(65535),
+  VMESS_WS_PATH: z.string().min(1),
+  VMESS_WS_TAG: z.string().min(1),
+  VMESS_HU_PORT: z.coerce.number().int().positive().min(1).max(65535),
+  VMESS_HU_PATH: z.string().min(1),
+  VMESS_HU_TAG: z.string().min(1),
+  VMESS_GRPC_PORT: z.coerce.number().int().positive().min(1).max(65535),
+  VMESS_GRPC_PATH: z.string().min(1),
+  VMESS_GRPC_TAG: z.string().min(1),
+  VLESS_WS_PORT: z.coerce.number().int().positive().min(1).max(65535),
+  VLESS_WS_PATH: z.string().min(1),
+  VLESS_WS_TAG: z.string().min(1),
+  VLESS_HU_PORT: z.coerce.number().int().positive().min(1).max(65535),
+  VLESS_HU_PATH: z.string().min(1),
+  VLESS_HU_TAG: z.string().min(1),
+  VLESS_GRPC_PORT: z.coerce.number().int().positive().min(1).max(65535),
+  VLESS_GRPC_PATH: z.string().min(1),
+  VLESS_GRPC_TAG: z.string().min(1),
+  TROJAN_WS_PORT: z.coerce.number().int().positive().min(1).max(65535),
+  TROJAN_WS_PATH: z.string().min(1),
+  TROJAN_WS_TAG: z.string().min(1),
+  TROJAN_HU_PORT: z.coerce.number().int().positive().min(1).max(65535),
+  TROJAN_HU_PATH: z.string().min(1),
+  TROJAN_HU_TAG: z.string().min(1),
+  TROJAN_GRPC_PORT: z.coerce.number().int().positive().min(1).max(65535),
+  TROJAN_GRPC_PATH: z.string().min(1),
+  TROJAN_GRPC_TAG: z.string().min(1),
+  WIREPROXY_PORT: z.coerce.number().int().positive().min(1).max(65535),
 });
 
 type ConfigType = z.infer<typeof ConfigSchema>;
@@ -61,6 +102,47 @@ export class Config implements ConfigType {
   declare readonly OPENSSH_PORT_1: ConfigType['OPENSSH_PORT_1'];
   declare readonly WEBSOCKET_DROPBEAR_PORT: ConfigType['WEBSOCKET_DROPBEAR_PORT'];
   declare readonly WEBSOCKET_OPENSSH_PORT: ConfigType['WEBSOCKET_OPENSSH_PORT'];
+  declare readonly XRAY_CONF_DIR: ConfigType['XRAY_CONF_DIR'];
+  declare readonly XRAY_ASSETS_DIR: ConfigType['XRAY_ASSETS_DIR'];
+  declare readonly XRAY_LOG_DIR: ConfigType['XRAY_LOG_DIR'];
+  declare readonly XRAY_API_PORT: ConfigType['XRAY_API_PORT'];
+  declare readonly XRAY_LOG_PATH: ConfigType['XRAY_LOG_PATH'];
+  declare readonly XRAY_API_PATH: ConfigType['XRAY_API_PATH'];
+  declare readonly XRAY_VMESS_PATH: ConfigType['XRAY_VMESS_PATH'];
+  declare readonly XRAY_VLESS_PATH: ConfigType['XRAY_VLESS_PATH'];
+  declare readonly XRAY_TROJAN_PATH: ConfigType['XRAY_TROJAN_PATH'];
+  declare readonly XRAY_OUTBOUNDS_PATH: ConfigType['XRAY_OUTBOUNDS_PATH'];
+  declare readonly XRAY_POLICY_PATH: ConfigType['XRAY_POLICY_PATH'];
+  declare readonly XRAY_ROUTING_PATH: ConfigType['XRAY_ROUTING_PATH'];
+  declare readonly XRAY_STATS_PATH: ConfigType['XRAY_STATS_PATH'];
+  declare readonly VMESS_WS_PORT: ConfigType['VMESS_WS_PORT'];
+  declare readonly VMESS_WS_PATH: ConfigType['VMESS_WS_PATH'];
+  declare readonly VMESS_WS_TAG: ConfigType['VMESS_WS_TAG'];
+  declare readonly VMESS_HU_PORT: ConfigType['VMESS_HU_PORT'];
+  declare readonly VMESS_HU_PATH: ConfigType['VMESS_HU_PATH'];
+  declare readonly VMESS_HU_TAG: ConfigType['VMESS_HU_TAG'];
+  declare readonly VMESS_GRPC_PORT: ConfigType['VMESS_GRPC_PORT'];
+  declare readonly VMESS_GRPC_PATH: ConfigType['VMESS_GRPC_PATH'];
+  declare readonly VMESS_GRPC_TAG: ConfigType['VMESS_GRPC_TAG'];
+  declare readonly VLESS_WS_PORT: ConfigType['VLESS_WS_PORT'];
+  declare readonly VLESS_WS_PATH: ConfigType['VLESS_WS_PATH'];
+  declare readonly VLESS_WS_TAG: ConfigType['VLESS_WS_TAG'];
+  declare readonly VLESS_HU_PORT: ConfigType['VLESS_HU_PORT'];
+  declare readonly VLESS_HU_PATH: ConfigType['VLESS_HU_PATH'];
+  declare readonly VLESS_HU_TAG: ConfigType['VLESS_HU_TAG'];
+  declare readonly VLESS_GRPC_PORT: ConfigType['VLESS_GRPC_PORT'];
+  declare readonly VLESS_GRPC_PATH: ConfigType['VLESS_GRPC_PATH'];
+  declare readonly VLESS_GRPC_TAG: ConfigType['VLESS_GRPC_TAG'];
+  declare readonly TROJAN_WS_PORT: ConfigType['TROJAN_WS_PORT'];
+  declare readonly TROJAN_WS_PATH: ConfigType['TROJAN_WS_PATH'];
+  declare readonly TROJAN_WS_TAG: ConfigType['TROJAN_WS_TAG'];
+  declare readonly TROJAN_HU_PORT: ConfigType['TROJAN_HU_PORT'];
+  declare readonly TROJAN_HU_PATH: ConfigType['TROJAN_HU_PATH'];
+  declare readonly TROJAN_HU_TAG: ConfigType['TROJAN_HU_TAG'];
+  declare readonly TROJAN_GRPC_PORT: ConfigType['TROJAN_GRPC_PORT'];
+  declare readonly TROJAN_GRPC_PATH: ConfigType['TROJAN_GRPC_PATH'];
+  declare readonly TROJAN_GRPC_TAG: ConfigType['TROJAN_GRPC_TAG'];
+  declare readonly WIREPROXY_PORT: ConfigType['WIREPROXY_PORT'];
 
   constructor(private readonly path: string) {
     const raw = util.parseEnv(fs.readFileSync(this.path, 'utf-8')) as Record<string, string>;
