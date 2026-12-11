@@ -4,14 +4,15 @@
   "private": true,
   "type": "module",
   "imports": {
-    "#assets": "./assets/*",
+    "#assets/*": "./assets/*",
     "#lib/*": "./src/lib/*.ts",
     "#utils/*": "./src/utils/*.ts",
     "#config": "./src/config.ts"
   },
   "scripts": {
     "fmt": "bun fmt",
-    "check": "bun check"
+    "check": "bun check",
+    "build:install": "bun build --compile --target=bun-linux-x64 --format=esm --bytecode --minify --sourcemap=none --trim src/cmd/install/main.ts --outfile=assets/sovrin/install"
   },
   "dependencies": {
     "zod": "^4.6.7"

@@ -26,6 +26,9 @@ const ConfigSchema = z.object({
   DROPBEAR_2025_PATH: z.string().min(1),
   DROPBEAR_2026_PATH: z.string().min(1),
   BANNER_PATH: z.string().min(1),
+  OPENSSH_PORT_1: z.coerce.number().int().positive().min(1).max(65535),
+  WEBSOCKET_DROPBEAR_PORT: z.coerce.number().int().positive().min(1).max(65535),
+  WEBSOCKET_OPENSSH_PORT: z.coerce.number().int().positive().min(1).max(65535),
 });
 
 type ConfigType = z.infer<typeof ConfigSchema>;
@@ -55,6 +58,9 @@ export class Config implements ConfigType {
   declare readonly DROPBEAR_2025_PATH: ConfigType['DROPBEAR_2025_PATH'];
   declare readonly DROPBEAR_2026_PATH: ConfigType['DROPBEAR_2026_PATH'];
   declare readonly BANNER_PATH: ConfigType['BANNER_PATH'];
+  declare readonly OPENSSH_PORT_1: ConfigType['OPENSSH_PORT_1'];
+  declare readonly WEBSOCKET_DROPBEAR_PORT: ConfigType['WEBSOCKET_DROPBEAR_PORT'];
+  declare readonly WEBSOCKET_OPENSSH_PORT: ConfigType['WEBSOCKET_OPENSSH_PORT'];
 
   constructor(private readonly path: string) {
     const raw = util.parseEnv(fs.readFileSync(this.path, 'utf-8')) as Record<string, string>;

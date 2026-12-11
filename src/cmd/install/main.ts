@@ -14,6 +14,9 @@ import dropbear2026 from '#assets/dropbear/tarballs/2026.tar.gz' with { type: 'f
 import envConf from '#assets/sovrin/.env' with { type: 'text' };
 import issueNet from '#assets/ssh/issue.net' with { type: 'text' };
 import sysctlConf from '#assets/sysctl/99-nekotun.conf' with { type: 'text' };
+import websocketBin from '#assets/websocket/websocket' with { type: 'file' };
+import websocketSvc from '#assets/websocket/websocket.service' with { type: 'text' };
+import websocketYml from '#assets/websocket/websocket.yml' with { type: 'text' };
 import { Config } from '#config';
 import { CliLogger } from '#lib/logger';
 import { FileManager } from '#utils/file-manager';
@@ -214,6 +217,34 @@ class DropbearInstaller implements Step {
   }
 }
 
+class WebsocketInstaller implements Step {
+  public async run(ctx: Context): Promise<void> {
+    CliLogger.Info('Instalasi proxy websocket');
+
+    await Systemctl.Stop('websocket');
+    await System.KillPorts([ctx.cfg.WEBSOCKET_DROPBEAR_PORT, ctx.cfg.WEBSOCKET_OPENSSH_PORT]);
+
+    await Bun.write('/usr/local/sbin/websocket', Bun.file(websocketBin), { createPath: true, mode: 0o755 });
+    await Bun.write(
+      '/usr/local/sbin/websocket.yml',
+      websocketYml
+        .replaceAll('__DROPBEAR_PORT_2__', String(ctx.cfg.DROPBEAR_PORT_2))
+        .replaceAll('__WEBSOCKET_DROPBEAR_PORT__', String(ctx.cfg.WEBSOCKET_DROPBEAR_PORT))
+        .replaceAll('__OPENSSH_PORT_1__', String(ctx.cfg.OPENSSH_PORT_1))
+        .replaceAll('__WEBSOCKET_OPENSSH_PORT__', String(ctx.cfg.WEBSOCKET_OPENSSH_PORT)),
+      { createPath: true, mode: 0o600 },
+    );
+    await Bun.write('/etc/systemd/system/websocket.service', websocketSvc);
+
+    const isActive = await Systemctl.Start('websocket');
+    if (!isActive) {
+      await Bun.$`journalctl -u websocket -n 15 --no-pager`.nothrow();
+      CliLogger.Die('Proxy Websocket gagal dijalankan.');
+    }
+    CliLogger.Ok('Service websocket aktif');
+  }
+}
+
 class Installer implements Step {
   constructor() {
     Bun.$.env({ ...Bun.env, DEBIAN_FRONTEND: 'noninteractive' });
@@ -233,6 +264,7 @@ class Installer implements Step {
       new EnvSetup(),
       new SysctlSetup(),
       new DropbearInstaller(),
+      new WebsocketInstaller(),
     ];
 
     for (const step of steps) await step.run(ctx);
