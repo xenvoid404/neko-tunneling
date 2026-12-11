@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import fsp from 'node:fs/promises';
 import os from 'node:os';
 
+import sysctlConf from '#assets/sysctl/99-nekotun.conf' with { type: 'text' };
 import { CliLogger } from '#lib/logger';
 import { FileManager } from '#utils/file-manager';
 
@@ -116,6 +117,16 @@ class SwapSetup implements Step {
   }
 }
 
+class SysctlSetup implements Step {
+  public async run(): Promise<void> {
+    CliLogger.Info('Konfigurasi sysctl');
+    await Bun.write('/etc/sysctl.d/99-nekotun.conf', sysctlConf);
+    await Bun.$`sysctl --system`.nothrow().quiet();
+    const cc = (await Bun.$`sysctl -n net.ipv4.tcp_congestion_control`.nothrow().quiet().text()).trim();
+    if (cc === 'bbr') CliLogger.Ok('BBR aktif');
+    else CliLogger.Warn(`BBR tidak aktif (${cc}), kernel VPS mungkin tidak mendukung.`);
+  }
+}
 class Installer implements Step {
   constructor() {
     Bun.$.env({ ...Bun.env, DEBIAN_FRONTEND: 'noninteractive' });
@@ -131,6 +142,7 @@ class Installer implements Step {
       new CheckInternet(),
       new BaseSetup(),
       new SwapSetup(),
+      new SysctlSetup(),
     ];
 
     for (const step of steps) await step.run();
