@@ -18,6 +18,10 @@ import sysctlConf from '#assets/sysctl/99-nekotun.conf' with { type: 'text' };
 import websocketBin from '#assets/websocket/websocket' with { type: 'file' };
 import websocketSvc from '#assets/websocket/websocket.service' with { type: 'text' };
 import websocketYml from '#assets/websocket/websocket.yml' with { type: 'text' };
+import warpConf from '#assets/wireproxy/warp.conf' with { type: 'text' };
+import wgcfBin from '#assets/wireproxy/wgcf' with { type: 'file' };
+import wireproxyBin from '#assets/wireproxy/wireproxy' with { type: 'file' };
+import wireproxySvc from '#assets/wireproxy/wireproxy.service' with { type: 'text' };
 import xrayLogConf from '#assets/xray/000-log.json.tpl' with { type: 'text' };
 import xrayApiConf from '#assets/xray/001-api.json.tpl' with { type: 'text' };
 import xrayVmessConf from '#assets/xray/002-vmess.json.tpl' with { type: 'text' };
@@ -452,6 +456,77 @@ class OvpnInstaller implements Step {
   }
 }
 
+class WireproxyInstaller implements Step {
+  private readonly retries = 3;
+
+  public async run(ctx: Context): Promise<void> {
+    CliLogger.Info('Instalasi WARP (wireproxy)');
+    await Systemctl.Stop('wireproxy');
+    await System.KillPorts([ctx.cfg.WIREPROXY_PORT]);
+    await FileManager.ResetDir(ctx.cfg.WIREPROXY_DIR);
+    await Bun.write('/usr/local/bin/wgcf', Bun.file(wgcfBin), { mode: 0o755 });
+    await Bun.write('/usr/local/sbin/wireproxy', Bun.file(wireproxyBin), { mode: 0o755 });
+    await Bun.write(
+      '/etc/systemd/system/wireproxy.service',
+      wireproxySvc.replaceAll('__WIREPROXY_CONF_PATH__', ctx.cfg.WIREPROXY_CONF_PATH),
+    );
+    const profile = await this.registAndMake(ctx);
+    await this.writeConf(ctx, profile);
+  }
+
+  private async registAndMake(ctx: Context): Promise<string> {
+    let registered = false;
+    for (let attempt = 1; attempt <= this.retries && !registered; attempt++) {
+      registered =
+        (await Bun.$`wgcf register --accept-tos --config wgcf-account.toml`.cwd(ctx.cfg.WIREPROXY_DIR).nothrow())
+          .exitCode === 0;
+      if (!registered) {
+        CliLogger.Warn(`Gagal registrasi WARP (${attempt}/${this.retries}). Retry 3 detik...`);
+        await Bun.sleep(3000);
+      }
+    }
+
+    if (!registered) return '';
+
+    await Bun.$`wgcf generate --config wgcf-account.toml --profile wgcf-profile.conf`
+      .cwd(ctx.cfg.WIREPROXY_DIR)
+      .nothrow();
+    const file = Bun.file(`${ctx.cfg.WIREPROXY_DIR}/wgcf-profile.conf`);
+    return (await file.exists()) ? await file.text() : '';
+  }
+
+  private async writeConf(ctx: Context, profile: string): Promise<void> {
+    const field = (key: string): string => profile.match(new RegExp(`^${key}\\s*=\\s*(.+)$`, 'm'))?.[1]?.trim() ?? '';
+    const privateKey = field('PrivateKey');
+    const publicKey = field('PublicKey');
+    const endpoint = field('Endpoint');
+    const ready = Boolean(privateKey && publicKey && endpoint);
+
+    await Bun.write(
+      ctx.cfg.WIREPROXY_CONF_PATH,
+      warpConf
+        .replaceAll('__PRIVATE_KEY__', ready ? privateKey : 'ISI_MANUAL_PRIVATE_KEY_DISINI')
+        .replaceAll('__PUBLIC_KEY__', ready ? publicKey : 'ISI_MANUAL_PUBLIC_KEY_DISINI')
+        .replaceAll('__ENDPOINT__', ready ? endpoint : 'engage.cloudflareclient.com:2408')
+        .replaceAll('__WIREPROXY_PORT__', String(ctx.cfg.WIREPROXY_PORT)),
+    );
+
+    if (!ready) {
+      await Systemctl.Enable('wireproxy');
+      CliLogger.Warn('File WARP terpasang, tetapi kredensial kosong.');
+      CliLogger.Warn(`Isi manual di ${ctx.cfg.WIREPROXY_CONF_PATH} lalu: systemctl restart wireproxy`);
+      return;
+    }
+
+    const isActive = await Systemctl.Start('wireproxy');
+    if (!isActive) {
+      await Bun.$`journalctl -u wireproxy -n 15 --no-pager`.nothrow();
+      CliLogger.Die('Wireproxy gagal dijalankan.');
+    }
+    CliLogger.Ok('Service wireproxy aktif');
+  }
+}
+
 class Installer implements Step {
   constructor() {
     Bun.$.env({ ...Bun.env, DEBIAN_FRONTEND: 'noninteractive' });
@@ -474,6 +549,7 @@ class Installer implements Step {
       new WebsocketInstaller(),
       new XrayInstaller(),
       new OvpnInstaller(),
+      new WireproxyInstaller(),
     ];
 
     for (const step of steps) await step.run(ctx);

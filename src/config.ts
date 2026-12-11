@@ -81,6 +81,8 @@ const ConfigSchema = z.object({
   OVPN_UDP_PORT: z.coerce.number().int().positive().min(1).max(65535),
   OVPN_TCP_SUBNET: z.string().min(1),
   OVPN_UDP_SUBNET: z.string().min(1),
+  WIREPROXY_DIR: z.string().min(1),
+  WIREPROXY_CONF_PATH: z.string().min(1),
   WIREPROXY_PORT: z.coerce.number().int().positive().min(1).max(65535),
 });
 
@@ -166,6 +168,8 @@ export class Config implements ConfigType {
   declare readonly OVPN_UDP_PORT: ConfigType['OVPN_UDP_PORT'];
   declare readonly OVPN_TCP_SUBNET: ConfigType['OVPN_TCP_SUBNET'];
   declare readonly OVPN_UDP_SUBNET: ConfigType['OVPN_UDP_SUBNET'];
+  declare readonly WIREPROXY_DIR: ConfigType['WIREPROXY_DIR'];
+  declare readonly WIREPROXY_CONF_PATH: ConfigType['WIREPROXY_CONF_PATH'];
   declare readonly WIREPROXY_PORT: ConfigType['WIREPROXY_PORT'];
 
   constructor(private readonly path: string) {
