@@ -4,7 +4,8 @@
   "private": true,
   "type": "module",
   "imports": {
-    "#assets": "./assets/*"
+    "#assets": "./assets/*",
+    "#utils/*": "./src/utils/*.ts"
   },
   "scripts": {
     "fmt": "bun fmt",
