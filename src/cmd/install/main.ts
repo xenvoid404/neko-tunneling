@@ -12,6 +12,8 @@ import dropbear2024 from '#assets/dropbear/tarballs/2024.tar.gz' with { type: 'f
 import dropbear2025 from '#assets/dropbear/tarballs/2025.tar.gz' with { type: 'file' };
 import dropbear2026 from '#assets/dropbear/tarballs/2026.tar.gz' with { type: 'file' };
 import openvpnConf from '#assets/openvpn/openvpn.conf' with { type: 'text' };
+import slowDnsBin from '#assets/slowdns/slowdns' with { type: 'file' };
+import slowDnsSvc from '#assets/slowdns/slowdns.service' with { type: 'text' };
 import envConf from '#assets/sovrin/.env' with { type: 'text' };
 import issueNet from '#assets/ssh/issue.net' with { type: 'text' };
 import sysctlConf from '#assets/sysctl/99-nekotun.conf' with { type: 'text' };
@@ -527,6 +529,34 @@ class WireproxyInstaller implements Step {
   }
 }
 
+class SlowDnsInstaller implements Step {
+  public async run(ctx: Context): Promise<void> {
+    CliLogger.Info('Instalasi SlowDns');
+    await Systemctl.Stop('slowdns');
+    await System.KillPorts([ctx.cfg.SLOWDNS_PORT]);
+    await FileManager.ResetDir(ctx.cfg.SLOWDNS_DIR);
+    await Bun.write('/usr/local/sbin/slowdns', Bun.file(slowDnsBin), { createPath: true, mode: 0o755 });
+    await Bun.write(
+      '/etc/systemd/system/slowdns.service',
+      slowDnsSvc
+        .replaceAll('__SLOWDNS_KEY_PATH__', String(ctx.cfg.SLOWDNS_KEY_PATH))
+        .replaceAll('__DROPBEAR_PORT_2__', String(ctx.cfg.DROPBEAR_PORT_2)),
+    );
+    await Bun.$`/usr/local/sbin/slowdns -gen-key -privkey-file ${ctx.cfg.SLOWDNS_KEY_PATH} -pubkey-file ${ctx.cfg.SLOWDNS_PUB_PATH}`;
+    await fsp.chmod(ctx.cfg.SLOWDNS_KEY_PATH, 0o600);
+    await this.startSvc();
+    CliLogger.Ok('Service slowdns aktif');
+  }
+
+  private async startSvc(): Promise<void> {
+    const isActive = await Systemctl.Start('slowdns');
+    if (!isActive) {
+      await Bun.$`journalctl -u slowdns -n 15 --no-pager`.nothrow();
+      CliLogger.Die('SlowDNS gagal dijalankan.');
+    }
+  }
+}
+
 class Installer implements Step {
   constructor() {
     Bun.$.env({ ...Bun.env, DEBIAN_FRONTEND: 'noninteractive' });
@@ -550,6 +580,7 @@ class Installer implements Step {
       new XrayInstaller(),
       new OvpnInstaller(),
       new WireproxyInstaller(),
+      new SlowDnsInstaller(),
     ];
 
     for (const step of steps) await step.run(ctx);

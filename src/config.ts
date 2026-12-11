@@ -84,6 +84,10 @@ const ConfigSchema = z.object({
   WIREPROXY_DIR: z.string().min(1),
   WIREPROXY_CONF_PATH: z.string().min(1),
   WIREPROXY_PORT: z.coerce.number().int().positive().min(1).max(65535),
+  SLOWDNS_DIR: z.string().min(1),
+  SLOWDNS_KEY_PATH: z.string().min(1),
+  SLOWDNS_PUB_PATH: z.string().min(1),
+  SLOWDNS_PORT: z.coerce.number().int().positive().min(1).max(65535),
 });
 
 type ConfigType = z.infer<typeof ConfigSchema>;
@@ -171,6 +175,10 @@ export class Config implements ConfigType {
   declare readonly WIREPROXY_DIR: ConfigType['WIREPROXY_DIR'];
   declare readonly WIREPROXY_CONF_PATH: ConfigType['WIREPROXY_CONF_PATH'];
   declare readonly WIREPROXY_PORT: ConfigType['WIREPROXY_PORT'];
+  declare readonly SLOWDNS_DIR: ConfigType['SLOWDNS_DIR'];
+  declare readonly SLOWDNS_KEY_PATH: ConfigType['SLOWDNS_KEY_PATH'];
+  declare readonly SLOWDNS_PUB_PATH: ConfigType['SLOWDNS_PUB_PATH'];
+  declare readonly SLOWDNS_PORT: ConfigType['SLOWDNS_PORT'];
 
   constructor(private readonly path: string) {
     const raw = util.parseEnv(fs.readFileSync(this.path, 'utf-8')) as Record<string, string>;
