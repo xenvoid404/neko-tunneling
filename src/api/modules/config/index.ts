@@ -1,0 +1,1 @@
+export { ConfigRepository } from './repository';

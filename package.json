@@ -6,6 +6,7 @@
   "imports": {
     "#assets/*": "./assets/*",
     "#api/middleware": "./src/api/middleware/index.ts",
+    "#api/modules/config": "./src/api/modules/config/index.ts",
     "#lib/*": "./src/lib/*.ts",
     "#platform/sqlite": "./src/platform/sqlite/index.ts",
     "#platform/sqlite/*": "./src/platform/sqlite/*.ts",
