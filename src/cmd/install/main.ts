@@ -20,7 +20,10 @@ import openvpnConf from '#assets/openvpn/openvpn.conf' with { type: 'text' };
 import slowDnsBin from '#assets/slowdns/slowdns' with { type: 'file' };
 import slowdnsConf from '#assets/slowdns/slowdns.conf' with { type: 'text' };
 import slowDnsSvc from '#assets/slowdns/slowdns.service' with { type: 'text' };
+import profile from '#assets/ssh/.profile' with { type: 'text' };
 import issueNet from '#assets/ssh/issue.net' with { type: 'text' };
+import neofetchBin from '#assets/ssh/neofetch' with { type: 'file' };
+import sshdConfig from '#assets/ssh/sshd_config' with { type: 'text' };
 import sysctlConf from '#assets/sysctl/99-nekotun.conf' with { type: 'text' };
 import udpCustomConf from '#assets/udp-custom/config.json.tpl' with { type: 'text' };
 import udpCustomBin from '#assets/udp-custom/udp-custom' with { type: 'file' };
@@ -534,6 +537,31 @@ class Fail2banInstaller implements Step {
   }
 }
 
+class FinalInstaller implements Step {
+  public async run(): Promise<void> {
+    CliLogger.Info('Instalasi final');
+    await this.configureSshd();
+    await Bun.write('/usr/local/bin/neofetch', Bun.file(neofetchBin), { mode: 0o755 });
+    await Bun.write('/root/.profile', profile);
+    CliLogger.Ok('Instalasi selesai');
+  }
+
+  private async configureSshd(): Promise<void> {
+    const conf = '/etc/ssh/sshd_config';
+    const bak = `${conf}.bak`;
+
+    await fsp.rename(conf, bak);
+    await Bun.write(conf, sshdConfig);
+
+    if ((await Bun.$`sshd -t`.nothrow()).exitCode !== 0) {
+      CliLogger.Err('Konfigurasi sshd tidak valid, melakukan rollback...');
+      await fsp.rename(bak, conf);
+      CliLogger.Die('Rollback sshd_config berhasil, instalasi dihentikan.');
+    }
+    await fsp.rm(bak, { force: true });
+  }
+}
+
 class Installer implements Step {
   constructor() {
     Bun.$.env({ ...Bun.env, DEBIAN_FRONTEND: 'noninteractive' });
@@ -561,6 +589,7 @@ class Installer implements Step {
       new HaproxyInstaller(),
       new IptablesInstaller(),
       new Fail2banInstaller(),
+      new FinalInstaller(),
     ];
 
     for (const step of steps) await step.run();
