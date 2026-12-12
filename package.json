@@ -5,6 +5,7 @@
   "type": "module",
   "imports": {
     "#assets/*": "./assets/*",
+    "#api/middleware": "./src/api/middleware/index.ts",
     "#lib/*": "./src/lib/*.ts",
     "#platform/sqlite": "./src/platform/sqlite/index.ts",
     "#platform/sqlite/*": "./src/platform/sqlite/*.ts",
