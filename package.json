@@ -7,6 +7,7 @@
     "#assets/*": "./assets/*",
     "#api/middleware": "./src/api/middleware/index.ts",
     "#api/modules/config": "./src/api/modules/config/index.ts",
+    "#api/modules/docs": "./src/api/modules/docs/index.ts",
     "#lib/*": "./src/lib/*.ts",
     "#platform/sqlite": "./src/platform/sqlite/index.ts",
     "#platform/sqlite/*": "./src/platform/sqlite/*.ts",
@@ -16,9 +17,14 @@
   "scripts": {
     "fmt": "bun fmt",
     "check": "bun check",
-    "build:install": "bun build --compile --production --target=bun-linux-x64 --format=esm --bytecode --obfuscate --minify --sourcemap=none --trim src/cmd/install/main.ts --outfile=assets/sovrin/install"
+    "build:api": "bun build --compile --production --target=bun-linux-x64 --format=esm --bytecode --obfuscate --minify --sourcemap=none --trim src/cmd/api/main.ts --outfile=assets/sovrin/servus",
+    "build:install": "bun build --compile --production --target=bun-linux-x64 --format=esm --bytecode --obfuscate --minify --sourcemap=none --trim src/cmd/install/main.ts --outfile=assets/sovrin/install",
+    "dev:api": "bun run --watch src/cmd/api/main.ts",
+    "db:generate": "rm -rf drizzle/ && bun drizzle-kit generate",
+    "db:migrate": "rm -rf /var/lib/sovrin/sqlite.db && cat drizzle/*/*.sql | sqlite3 /var/lib/sovrin/sqlite.db"
   },
   "dependencies": {
+    "@elysia/openapi": "^1.4.17",
     "drizzle-orm": "^1.0.0-rc.6",
     "elysia": "^1.4.32",
     "pino": "^10.4.0",
