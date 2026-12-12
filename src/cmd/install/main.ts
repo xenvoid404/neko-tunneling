@@ -12,7 +12,10 @@ import dropbear2022 from '#assets/dropbear/tarballs/2022.tar.gz' with { type: 'f
 import dropbear2024 from '#assets/dropbear/tarballs/2024.tar.gz' with { type: 'file' };
 import dropbear2025 from '#assets/dropbear/tarballs/2025.tar.gz' with { type: 'file' };
 import dropbear2026 from '#assets/dropbear/tarballs/2026.tar.gz' with { type: 'file' };
+import jailLocal from '#assets/fail2ban/jail.local' with { type: 'text' };
 import haproxyConf from '#assets/haproxy/haproxy.cfg' with { type: 'text' };
+import rulesV4 from '#assets/iptables/rules.v4' with { type: 'text' };
+import rulesV6 from '#assets/iptables/rules.v6' with { type: 'text' };
 import openvpnConf from '#assets/openvpn/openvpn.conf' with { type: 'text' };
 import slowDnsBin from '#assets/slowdns/slowdns' with { type: 'file' };
 import slowdnsConf from '#assets/slowdns/slowdns.conf' with { type: 'text' };
@@ -502,6 +505,35 @@ class HaproxyInstaller implements Step {
   }
 }
 
+class IptablesInstaller implements Step {
+  public async run(): Promise<void> {
+    CliLogger.Info('Instalasi iptables');
+    await Bun.$`apt install -yq iptables iptables-persistent`.nothrow();
+    await Bun.write('/etc/iptables/rules.v4', rulesV4);
+    await Bun.write('/etc/iptables/rules.v6', rulesV6);
+    const isActive = await Systemctl.Start('netfilter-persistent');
+    if (!isActive) {
+      await Bun.$`journalctl -u netfilter-persistent -n 15 --no-pager`.nothrow();
+      CliLogger.Die('Iptables gagal dijalankan.');
+    }
+    CliLogger.Ok('Service netfilter-persistent aktif');
+  }
+}
+
+class Fail2banInstaller implements Step {
+  public async run(): Promise<void> {
+    CliLogger.Info('Instalasi Fail2ban');
+    await Bun.$`apt install -yq fail2ban`;
+    await Bun.write('/etc/fail2ban/jail.local', jailLocal);
+    const isActive = await Systemctl.Start('fail2ban');
+    if (!isActive) {
+      await Bun.$`journalctl -u fail2ban -n 15 --no-pager`.nothrow();
+      CliLogger.Die('Fail2ban gagal dijalankan.');
+    }
+    CliLogger.Ok('Service fail2ban aktif');
+  }
+}
+
 class Installer implements Step {
   constructor() {
     Bun.$.env({ ...Bun.env, DEBIAN_FRONTEND: 'noninteractive' });
@@ -527,6 +559,8 @@ class Installer implements Step {
       new UdpCustomInstaller(),
       new BadvpnInstaller(),
       new HaproxyInstaller(),
+      new IptablesInstaller(),
+      new Fail2banInstaller(),
     ];
 
     for (const step of steps) await step.run();
