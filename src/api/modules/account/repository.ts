@@ -16,4 +16,14 @@ export class AccountRepository {
     const row = this.sqlite.pool.select().from(accounts).where(eq(accounts.username, username)).get();
     return row ?? null;
   }
+
+  public updateExpiredById(id: Account['id'], expiredAt: Account['expiredAt']): Account | null {
+    const row = this.sqlite.pool.update(accounts).set({ expiredAt }).where(eq(accounts.id, id)).returning().get();
+    return row ?? null;
+  }
+
+  public delById(id: Account['id']): Account | null {
+    const row = this.sqlite.pool.delete(accounts).where(eq(accounts.id, id)).returning().get();
+    return row ?? null;
+  }
 }

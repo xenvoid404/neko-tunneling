@@ -2,6 +2,7 @@ import { z } from 'zod';
 
 export const ERRORS = {
   BAD_REQUEST: { status: 400, message: 'Data permintaan tidak valid' },
+  CONFLICT: { status: 409, message: 'Terjadi konflik internal' },
   INTERNAL_SERVER_ERROR: { status: 500, message: 'Kesalahan server internal' },
   NOT_FOUND: { status: 404, message: 'Rute tidak ditemukan' },
   UNAUTHORIZED: { status: 401, message: 'Tidak terautentikasi' },
@@ -15,6 +16,7 @@ export const ErrorSchema = {
   400: z.strictObject({ ...BaseErrorSchema, code: z.literal('BAD_REQUEST') }),
   401: z.strictObject({ ...BaseErrorSchema, code: z.literal('UNAUTHORIZED') }),
   404: z.strictObject({ ...BaseErrorSchema, code: z.literal('NOT_FOUND') }),
+  409: z.strictObject({ ...BaseErrorSchema, code: z.literal('CONFLICT') }),
   422: z.strictObject({
     ...BaseErrorSchema,
     code: z.literal('VALIDATION_ERRORS'),
@@ -24,6 +26,7 @@ export const ErrorSchema = {
 };
 
 const BaseOkSchema = { success: z.literal(true), code: z.literal('OK'), message: z.string() };
+export const OkNoDataSchema = z.strictObject(BaseOkSchema);
 export const OkSchema = <T extends z.ZodType>(data: T) => z.strictObject({ ...BaseOkSchema, data });
 
 export type ErrorResponse = {

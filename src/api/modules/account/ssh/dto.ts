@@ -22,6 +22,10 @@ export const CreateRequestSchema = z.strictObject({
   expired: z.coerce.number('expired harus berupa angka').int().min(1, 'expired minimal 1 hari'),
 });
 
+export const TrialRequestSchema = z.strictObject({
+  expired: z.coerce.number('expired harus berupa angka').int().min(1, 'expired minimal 1 menit'),
+});
+
 export const CreateResponseSchema = OkSchema(
   z.strictObject({
     isp: z.string(),
@@ -45,5 +49,42 @@ export const CreateResponseSchema = OkSchema(
   }),
 );
 
+export const RenewRequestSchema = z.strictObject({
+  username: z
+    .string('username harus berupa teks')
+    .trim()
+    .toLowerCase()
+    .min(3, 'username minimal 3 karakter')
+    .max(20, 'username maksimal 20 karakter')
+    .refine((val) => /^[a-z_]/.test(val), { message: 'username harus diawali huruf kecil' })
+    .refine((val) => /^[a-z0-9_-]+$/.test(val), { message: 'username hanya boleh berisi huruf kecil dan angka' }),
+  expired: z.coerce.number('expired harus berupa angka').int().min(1, 'expired minimal 1 hari'),
+});
+
+export const RenewResponseSchema = OkSchema(
+  z.strictObject({
+    username: z.string(),
+    from: z.string(),
+    to: z.string(),
+  }),
+);
+
+export const DeleteParamSchema = z.strictObject({
+  username: z
+    .string('username harus berupa teks')
+    .trim()
+    .toLowerCase()
+    .min(3, 'username minimal 3 karakter')
+    .max(20, 'username maksimal 20 karakter')
+    .refine((val) => /^[a-z_]/.test(val), { message: 'username harus diawali huruf kecil' })
+    .refine((val) => /^[a-z0-9_-]+$/.test(val), { message: 'username hanya boleh berisi huruf kecil dan angka' }),
+});
+
 export type CreateRequest = z.infer<typeof CreateRequestSchema>;
+export type TrialRequest = z.infer<typeof TrialRequestSchema>;
 export type CreateResponse = z.infer<typeof CreateResponseSchema>;
+
+export type RenewRequest = z.infer<typeof RenewRequestSchema>;
+export type RenewResponse = z.infer<typeof RenewResponseSchema>;
+
+export type DeleteParam = z.infer<typeof DeleteParamSchema>;
