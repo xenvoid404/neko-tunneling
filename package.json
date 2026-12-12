@@ -6,16 +6,19 @@
   "imports": {
     "#assets/*": "./assets/*",
     "#lib/*": "./src/lib/*.ts",
+    "#platform/sqlite": "./src/platform/sqlite/index.ts",
+    "#platform/sqlite/*": "./src/platform/sqlite/*.ts",
     "#utils/*": "./src/utils/*.ts",
     "#config": "./src/config.ts"
   },
   "scripts": {
     "fmt": "bun fmt",
     "check": "bun check",
-    "build:install": "bun build --compile --aot --production --target=bun-linux-x64 --format=esm --bytecode --obfuscate --minify --sourcemap=none --trim src/cmd/install/main.ts --outfile=assets/sovrin/install"
+    "build:install": "bun build --compile --production --target=bun-linux-x64 --format=esm --bytecode --obfuscate --minify --sourcemap=none --trim src/cmd/install/main.ts --outfile=assets/sovrin/install"
   },
   "dependencies": {
     "drizzle-orm": "^1.0.0-rc.6",
+    "elysia": "^1.4.32",
     "pino": "^10.4.0",
     "zod": "^4.6.7"
   },
