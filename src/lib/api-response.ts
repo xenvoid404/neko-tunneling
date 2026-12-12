@@ -23,6 +23,9 @@ export const ErrorSchema = {
   500: z.strictObject({ ...BaseErrorSchema, code: z.literal('INTERNAL_SERVER_ERROR') }),
 };
 
+const BaseOkSchema = { success: z.literal(true), code: z.literal('OK'), message: z.string() };
+export const OkSchema = <T extends z.ZodType>(data: T) => z.strictObject({ ...BaseOkSchema, data });
+
 export type ErrorResponse = {
   success: false;
   code: ErrorCode;

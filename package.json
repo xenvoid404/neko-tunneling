@@ -6,6 +6,8 @@
   "imports": {
     "#assets/*": "./assets/*",
     "#api/middleware": "./src/api/middleware/index.ts",
+    "#api/modules/account": "./src/api/modules/account/index.ts",
+    "#api/modules/account/ssh": "./src/api/modules/account/ssh/index.ts",
     "#api/modules/config": "./src/api/modules/config/index.ts",
     "#api/modules/docs": "./src/api/modules/docs/index.ts",
     "#lib/*": "./src/lib/*.ts",
@@ -25,6 +27,7 @@
   },
   "dependencies": {
     "@elysia/openapi": "^1.4.17",
+    "dayjs": "^1.11.23",
     "drizzle-orm": "^1.0.0-rc.6",
     "elysia": "^1.4.32",
     "pino": "^10.4.0",
