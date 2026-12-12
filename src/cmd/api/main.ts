@@ -1,6 +1,6 @@
 import { Elysia } from 'elysia';
 
-import { LoggerMiddleware, TrustProxyMiddleware } from '#api/middleware';
+import { LoggerMiddleware, RecoveryMiddleware, TrustProxyMiddleware } from '#api/middleware';
 import { Logger } from '#lib/logger';
 import { Sqlite } from '#platform/sqlite';
 
@@ -9,8 +9,12 @@ const sqlite = new Sqlite();
 
 const trustProxyMdl = new TrustProxyMiddleware(['127.0.0.1', '::1', '10.0.0.0/8', '172.16.0.0/12', '192.168.0.0/16']);
 const loggerMdl = new LoggerMiddleware(log, trustProxyMdl);
+const recoveryMdl = new RecoveryMiddleware(log);
 
-const app = new Elysia({ name: 'main-router' }).use(trustProxyMdl.handle()).use(loggerMdl.handle());
+const app = new Elysia({ name: 'main-router' })
+  .use(trustProxyMdl.handle())
+  .use(loggerMdl.handle())
+  .use(recoveryMdl.handle());
 log.info('Semua konstruktor berhasil dimuat');
 
 sqlite.open();

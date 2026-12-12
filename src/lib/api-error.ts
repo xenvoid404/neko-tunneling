@@ -7,7 +7,7 @@ interface Options {
   cause?: unknown;
 }
 
-export class AppError extends Error {
+export class ApiError extends Error {
   public readonly status: number;
   public readonly fields?: Options['fields'];
 
@@ -16,7 +16,7 @@ export class AppError extends Error {
     options: Options = {},
   ) {
     super(options.message ?? ERRORS[code].message, { cause: options.cause });
-    this.name = 'AppError';
+    this.name = 'ApiError';
     this.status = ERRORS[code].status;
     this.fields = options.fields;
   }
